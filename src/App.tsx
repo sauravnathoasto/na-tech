@@ -1,0 +1,637 @@
+import { useEffect, useState, useRef } from "react";
+import {
+  ArrowRight,
+  ArrowUpRight,
+  Menu,
+  X,
+  Plus,
+  ChevronRight,
+  ChevronLeft,
+  Pause,
+  Play,
+  Check,
+  Phone,
+} from "lucide-react";
+import {
+  settings,
+  services,
+  problems,
+  process,
+  faq,
+  variants,
+  free,
+  quote,
+  reviews,
+} from "./content";
+import { needs, types } from "./options.mjs";
+import { Network, Art, Showcase } from "./Visuals";
+import { Enquiry, type Preset } from "./Enquiry";
+import { track, useConsent } from "./consent";
+import "./style.css";
+
+const nav = [
+  ["work", "Our work"],
+  ["services", "Services"],
+  ["why", "Why us"],
+  ["process", "Process"],
+  ...(reviews.length ? [["reviews", "Reviews"]] : []),
+];
+const presets = [
+  { need: needs[0], type: types[0] },
+  { need: needs[0], type: types[1] },
+  { need: needs[3], type: types[2] },
+  { need: needs[1] },
+  { need: needs[4], type: types[4] },
+  { need: needs[5] },
+];
+const reasons = [
+  "Bespoke design",
+  "Clear enquiry journeys",
+  "Mobile-first layouts",
+  "Performance optimisation",
+  "SEO foundations",
+  "Clear communication",
+  "Room to grow",
+  "Ongoing support",
+];
+function Logo() {
+  return (
+    <a href="#top" aria-label="NA TECH home" className="brand">
+      <img src="/na-tech.webp" width="72" height="48" alt="" />
+      NA TECH
+    </a>
+  );
+}
+function useCarousel(pages: number) {
+  const [page, setPage] = useState(0);
+  const [paused, setPaused] = useState(false);
+  useEffect(() => {
+    setPaused(window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  }, []);
+  useEffect(() => {
+    if (paused) return;
+    const timer = window.setTimeout(() => setPage((page + 1) % pages), 6000);
+    return () => window.clearTimeout(timer);
+  }, [page, pages, paused]);
+  return { page, setPage, paused, setPaused };
+}
+function Process() {
+  const {
+    page: i,
+    setPage: select,
+    paused,
+    setPaused,
+  } = useCarousel(process.length);
+  return (
+    <section id="process" className="band ice">
+      <div className="wrap">
+        <div className="heading">
+          <span className="pill">Our process</span>
+          <h2>
+            From first conversation
+            <br />
+            to launch.
+          </h2>
+        </div>
+        <div className="timeline">
+          {process.map(([name], n) => (
+            <button
+              key={name}
+              aria-label={n + 1 + " " + name}
+              aria-pressed={i === n}
+              onClick={() => select(n)}
+            >
+              {n + 1}
+            </button>
+          ))}
+        </div>
+        <div className="step">
+          <Art key={i} i={i} />
+          <div>
+            <div aria-live={paused ? "polite" : "off"}>
+              <div key={i} className="step-copy">
+                <small>
+                  Step {i + 1} / {process.length}
+                </small>
+                <h3>{process[i][0]}</h3>
+                <p>{process[i][1]}</p>
+              </div>
+            </div>
+            <div className="step-controls">
+              <button
+                className="link"
+                onClick={() => select((i + 1) % process.length)}
+              >
+                {i === process.length - 1 ? "Back to discovery" : "Next step"}{" "}
+                <ArrowRight />
+              </button>
+              <button
+                className="round"
+                aria-label={
+                  paused ? "Play process carousel" : "Pause process carousel"
+                }
+                onClick={() => setPaused(!paused)}
+              >
+                {paused ? <Play size={17} /> : <Pause size={17} />}
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+function Pain() {
+  const pages = problems.length / 2;
+  const { page, setPage, paused, setPaused } = useCarousel(pages);
+  return (
+    <section id="problems" className="band ice">
+      <div className="wrap">
+        <div className="heading">
+          <span className="pill">Website check</span>
+          <h2>
+            Is your website costing
+            <br />
+            you customers?
+          </h2>
+          <p>
+            Your website is often a first impression. What gets in the way of a
+            customer choosing you?
+          </p>
+        </div>
+        <div className="problem-slides" aria-live={paused ? "polite" : "off"}>
+          {Array.from({ length: pages }, (_, slide) => (
+            <div className="four" key={slide} aria-hidden={page !== slide}>
+              {Array.from({ length: 4 }, (_, n) => {
+                const i = (slide * 2 + n) % problems.length;
+                return (
+                  <article key={i}>
+                    <Art i={i} />
+                    <h3>{problems[i][0]}</h3>
+                    <p>{problems[i][1]}</p>
+                  </article>
+                );
+              })}
+            </div>
+          ))}
+        </div>
+        <div className="actions">
+          <button
+            aria-label="Previous problems"
+            className="round"
+            onClick={() => setPage((page + pages - 1) % pages)}
+          >
+            <ChevronLeft />
+          </button>
+          <span>
+            {page + 1} / {pages}
+          </span>
+          <button
+            aria-label="Next problems"
+            className="round"
+            onClick={() => setPage((page + 1) % pages)}
+          >
+            <ChevronRight />
+          </button>
+          <button
+            className="round"
+            aria-label={paused ? "Play carousel" : "Pause carousel"}
+            onClick={() => setPaused(!paused)}
+          >
+            {paused ? <Play size={17} /> : <Pause size={17} />}
+          </button>
+        </div>
+      </div>
+    </section>
+  );
+}
+export default function App() {
+  const [preset, ask] = useState<Preset | null>(null);
+  const [menu, toggle] = useState(false),
+    [active, set] = useState(""),
+    [scrolled, fill] = useState(false),
+    [hide, bar] = useState(false),
+    [variant, headline] = useState("");
+  const consent = useConsent(),
+    privacy = useRef<HTMLDialogElement>(null);
+  function jump(to: Preset = {}, event = "consultation_cta_click") {
+    toggle(false);
+    track(event);
+    ask({ ...to });
+  }
+  useEffect(() => {
+    const key = new URLSearchParams(location.search).get("offer") || "";
+    if (Object.hasOwn(variants, key)) headline(key);
+    const watch = new IntersectionObserver(
+      (entries) => {
+        for (const item of entries)
+          if (item.isIntersecting) {
+            item.target.classList.add("seen");
+            watch.unobserve(item.target);
+          }
+      },
+      { threshold: 0.06 },
+    );
+    document
+      .querySelectorAll(".heading,.showcase")
+      .forEach((e) => watch.observe(e));
+    const sections = Array.from(document.querySelectorAll("main section[id]"));
+    const form = document.getElementById("quote")!;
+    function update() {
+      fill(scrollY > 26);
+      const current = sections.findLast(
+        (e) => e.getBoundingClientRect().top < innerHeight * 0.4,
+      );
+      set(current?.id || "");
+      const r = form.getBoundingClientRect();
+      bar(r.top < innerHeight && r.bottom > 0);
+    }
+    function close(e: KeyboardEvent) {
+      if (e.key === "Escape") toggle(false);
+    }
+    update();
+    addEventListener("scroll", update, { passive: true });
+    addEventListener("resize", update);
+    addEventListener("keydown", close);
+    return () => {
+      watch.disconnect();
+      removeEventListener("scroll", update);
+      removeEventListener("resize", update);
+      removeEventListener("keydown", close);
+    };
+  }, []);
+  const campaignPreset =
+    presets[
+      (
+        { new: 0, b2b: 1, ecommerce: 2, redesign: 3, maintenance: 5 } as Record<
+          string,
+          number
+        >
+      )[variant]
+    ];
+  const notice = () => privacy.current?.showModal();
+  return (
+    <div id="top">
+      <a className="skip" href="#main">
+        Skip to content
+      </a>
+      <header className={scrolled || menu ? "fixed" : ""}>
+        <div className="navwrap">
+          <Logo />
+          <nav className={menu ? "open" : ""} id="nav">
+            {nav.map(([id, label]) => (
+              <a
+                key={id}
+                aria-current={active === id ? "location" : undefined}
+                onClick={() => toggle(false)}
+                href={"#" + id}
+              >
+                {label}
+              </a>
+            ))}
+          </nav>
+          <button
+            className="btn"
+            onClick={() => jump({}, "navigation_cta_click")}
+          >
+            {free ? "Get a free quote" : "Get a quote"} <ArrowUpRight />
+          </button>
+          <button
+            className="menu"
+            aria-expanded={menu}
+            aria-controls="nav"
+            aria-label="Menu"
+            onClick={() => toggle(!menu)}
+          >
+            {menu ? <X /> : <Menu />}
+          </button>
+        </div>
+      </header>
+      <main id="main">
+        <section className="hero">
+          <div className="intro">
+            <span className="pill">
+              Web design &amp; development for UK businesses
+            </span>
+            <h1>
+              {variant ? (
+                variants[variant]
+              ) : (
+                <>
+                  Your website should <br />
+                  win you more business.
+                </>
+              )}
+            </h1>
+            <p>
+              We design and develop bespoke websites that help UK businesses
+              build credibility, attract the right customers and turn more
+              visitors into enquiries.
+            </p>
+            <div className="actions">
+              <button
+                className="btn"
+                onClick={() => jump(campaignPreset, "hero_cta_click")}
+              >
+                {quote}
+                <ArrowRight />
+              </button>
+              <a className="btn ghostbtn" href="#work">
+                Explore our work
+              </a>
+            </div>
+            <ul className="agency-facts" aria-label="Agency highlights">
+              <li>
+                <Check aria-hidden="true" />
+                Full-service digital agency
+              </li>
+              <li>
+                <Check aria-hidden="true" />
+                9+ years of experience
+              </li>
+              <li>
+                <Check aria-hidden="true" />
+                Presence in India and the USA
+              </li>
+              <li>
+                <Check aria-hidden="true" />
+                Trusted by 175+ clients across industries
+              </li>
+            </ul>
+          </div>
+          <Network />
+        </section>
+        <Pain />
+        <section className="interlude">
+          <h3>It’s time your website worked harder for you.</h3>
+          <button className="link" onClick={() => jump({ need: needs[2] })}>
+            Improve my website <ArrowRight />
+          </button>
+        </section>
+        <section className="band wash" id="services">
+          <div className="wrap">
+            <div className="heading">
+              <span className="pill">Our services</span>
+              <h2>
+                What kind of website
+                <br />
+                do you need?
+              </h2>
+              <p>
+                From your first business website to a custom platform, we build
+                around your goals.
+              </p>
+            </div>
+            <div className="grid sequence">
+              {services.map(([name, copy, tags, cta], i) => (
+                <article key={name}>
+                  <Art i={i} />
+                  <h3>{name}</h3>
+                  <p>{copy}</p>
+                  <small>{tags}</small>
+                  <button
+                    className="link"
+                    onClick={() => {
+                      track("service_selected", i + 1);
+                      jump(presets[i]);
+                    }}
+                  >
+                    {cta}
+                    <ArrowRight />
+                  </button>
+                </article>
+              ))}
+            </div>
+            <div className="connector">
+              <img
+                width="80"
+                height="54"
+                loading="lazy"
+                src="/na-tech.webp"
+                alt="NA TECH"
+              />
+              <p>
+                Designed for growth.
+                <br />
+                Built for performance.
+              </p>
+            </div>
+          </div>
+        </section>
+        <Showcase ask={jump} />
+        <section id="why" className="band dark">
+          <div className="wrap">
+            <div className="heading">
+              <span className="pill">Why us</span>
+              <h2>Why choose NA TECH?</h2>
+              <p>
+                Start with what your customer needs to do. We plan the content,
+                design and technology around that journey.
+              </p>
+            </div>
+            <div className="mosaic sequence">
+              <article>
+                <h3>Designed around your customers</h3>
+                <p>
+                  Explore layouts on a phone before development. See how a
+                  visitor moves from a service to a conversation.
+                </p>
+                <Art i={3} />
+              </article>
+              <article>
+                <h3>The right technology for your business.</h3>
+                <p>
+                  We’ll help you choose an approach that fits your team and
+                  budget.
+                </p>
+                <div className="tech">
+                  {[
+                    "React",
+                    "Next.js",
+                    "Node.js",
+                    "WordPress",
+                    "Shopify",
+                    "WooCommerce",
+                  ].map((t) => (
+                    <span key={t}>{t}</span>
+                  ))}
+                </div>
+                <button
+                  className="link"
+                  onClick={() => jump({ need: needs[6] })}
+                >
+                  Help me choose <ArrowRight />
+                </button>
+              </article>
+              <article>
+                <h3>What we plan with you</h3>
+                {reasons.map((r) => (
+                  <p key={r}>
+                    <Check size={16} />
+                    {r}
+                  </p>
+                ))}
+              </article>
+            </div>
+          </div>
+        </section>
+        <Process />
+        {reviews.length > 0 && (
+          <section id="reviews" className="band">
+            <h2>What our clients say.</h2>
+            {reviews.map((r) => (
+              <blockquote key={r.author}>
+                {r.quote}
+                <cite>
+                  {r.author} · {r.role}
+                </cite>
+              </blockquote>
+            ))}
+          </section>
+        )}
+        <Enquiry preset={preset} privacy={notice} free={free} />
+        <section id="faq" className="band ice">
+          <div className="wrap">
+            <div className="heading">
+              <span className="pill">FAQs</span>
+              <h2>Questions before we get started?</h2>
+            </div>
+            {faq.map(([q, a]) => (
+              <details name="faq" key={q}>
+                <summary>
+                  {q}
+                  <Plus />
+                </summary>
+                <p>{a}</p>
+              </details>
+            ))}
+          </div>
+        </section>
+        <section className="final band">
+          <div className="heading">
+            <h2>
+              Ready for a website that
+              <br />
+              works as hard as you do?
+            </h2>
+            <p>
+              Tell us about your business and let’s explore what the right
+              website could look like for you.
+            </p>
+          </div>
+          <div className="actions">
+            <button className="btn" onClick={() => jump()}>
+              {quote}
+              <ArrowRight />
+            </button>
+            <button
+              className="btn ghostbtn"
+              onClick={() => jump({ call: true })}
+            >
+              Request a call
+            </button>
+          </div>
+        </section>
+      </main>
+      <footer>
+        <div className="wrap">
+          <div className="footer-details">
+            <div>
+              <Logo />
+              <p>We design and build business websites and online shops.</p>
+              <button className="footer-enquiry" onClick={() => jump()}>
+                Tell us about your project <ArrowRight size={16} />
+              </button>
+            </div>
+            <div>
+              <h3>Visit us</h3>
+              <address>
+                1st, RT-3, Sidhharth Vihar
+                <br />
+                NH-24, Ghaziabad, India
+              </address>
+            </div>
+            <div>
+              <h3>Office hours</h3>
+              <p>
+                Monday to Saturday
+                <br />9 am to 9 pm (IST)
+              </p>
+              <p>Closed on Sundays</p>
+            </div>
+            <div>
+              <h3>Contact us</h3>
+              <address>
+                {settings.VITE_EMAIL && <p>{settings.VITE_EMAIL}</p>}
+                <dl>
+                  {settings.VITE_PHONE && (
+                    <>
+                      <dt>India</dt>
+                      <dd>{settings.VITE_PHONE}</dd>
+                    </>
+                  )}
+                  <dt>UK</dt>
+                  <dd>+44 7503 797440</dd>
+                  <dt>US</dt>
+                  <dd>+1 (505) 337-0890</dd>
+                </dl>
+              </address>
+            </div>
+          </div>
+          <div className="footer-base">
+            <small>
+              © {new Date().getFullYear()}{" "}
+              {settings.VITE_LEGAL_ENTITY || "NA TECH"}. All rights reserved.
+            </small>
+            <button onClick={notice}>Privacy notice</button>
+            <button onClick={() => consent.open(true)}>
+              Cookie preferences
+            </button>
+          </div>
+        </div>
+      </footer>
+      <dialog ref={privacy} aria-labelledby="privacy-title">
+        <button
+          className="round"
+          aria-label="Close"
+          onClick={() => privacy.current?.close()}
+        >
+          <X />
+        </button>
+        <h3 id="privacy-title">Privacy notice</h3>
+        <p>
+          {settings.VITE_LEGAL_ENTITY || "NA TECH"} uses your answers and
+          contact details to review your project, prepare a response and follow
+          up. We store enquiries on our server and may use a CRM to manage them.
+          Marketing email is optional. You can withdraw your permission at any
+          time.
+        </p>
+        <p>
+          We remember your cookie choices. You can change them at any time under
+          Cookie preferences in the footer.
+        </p>
+        {settings.VITE_EMAIL && (
+          <p>For questions about your data, email {settings.VITE_EMAIL}.</p>
+        )}
+      </dialog>
+      {consent.panel}
+      {!hide && !menu && !consent.panel && (
+        <div className="sticky" role="group" aria-label="Quick contact">
+          <button className="btn blue" onClick={() => jump()}>
+            {free ? "Get a free quote" : "Get a quote"}
+            <ArrowRight size={18} aria-hidden="true" />
+          </button>
+          {settings.VITE_PHONE && (
+            <a
+              href={"tel:" + settings.VITE_PHONE.replace(/\s/g, "")}
+              onClick={() => track("phone_click")}
+              aria-label={"Call us at " + settings.VITE_PHONE}
+            >
+              <Phone size={17} aria-hidden="true" /> Call us
+            </a>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
