@@ -4,10 +4,12 @@ import { rateLimit } from "express-rate-limit";
 import helmet from "helmet";
 import mysql from "mysql2/promise";
 import { existsSync } from "node:fs";
+import { createServer } from "node:http";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { callback } from "./src/options.mjs";
 import { schema } from "./src/validation.mjs";
+import { faqApi } from "./faq-api.mjs";
 
 export function api(db) {
   const app = express();
@@ -36,6 +38,7 @@ export function api(db) {
         : false,
     }),
   );
+  app.use("/api/faq", faqApi());
   const priority = (process.env.PRIORITY_TIMELINES || "")
     .split("|")
     .filter(Boolean);
@@ -149,15 +152,20 @@ if (resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
     user: process.env.DB_USER || "na_tech_app",
     password: process.env.DB_PASSWORD,
     charset: "utf8mb4",
+    connectTimeout: dev ? 3000 : 10000,
   });
-  await db.execute("SELECT id FROM enquiries LIMIT 0");
+  const checkDatabase = () => db.execute("SELECT id FROM enquiries LIMIT 0");
+  if (!dev) await checkDatabase();
   const app = api(db);
+  const server = createServer(app);
+  const port = Number(process.env.PORT || 5174);
   if (dev) {
     const vite = await (
       await import("vite")
     ).createServer({
       server: {
         middlewareMode: true,
+        hmr: { server },
         fs: {
           deny: [
             "**/.env*",
@@ -174,13 +182,30 @@ if (resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
       res.removeHeader("Content-Security-Policy");
       next();
     }, vite.middlewares);
+    server.on("error", async (err) => {
+      console.error(
+        err.code === "EADDRINUSE"
+          ? `Port ${port} is already in use. Check http://127.0.0.1:${port} or set a different PORT.`
+          : err,
+      );
+      process.exitCode = 1;
+      await vite.close();
+      await db.end();
+    });
   } else app.use(express.static("dist", { maxAge: 0 }));
-  const port = Number(process.env.PORT || 5174);
-  app.listen(
+  server.listen(
     port,
     dev || process.env.NA_TEST === "1"
       ? "127.0.0.1"
       : process.env.HOST || "0.0.0.0",
-    () => console.log("NA TECH http://localhost:" + port),
+    () => {
+      console.log("NA TECH http://localhost:" + server.address().port);
+      if (dev)
+        checkDatabase().catch((err) => {
+          console.warn(
+            `MariaDB check failed (${err.code}). Preview is available. Check XAMPP MySQL and .env before submitting enquiries.`,
+          );
+        });
+    },
   );
 }

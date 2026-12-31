@@ -13,6 +13,8 @@ npm run dev
 
 Open http://127.0.0.1:5174. Use separate databases for development and production.
 
+The development preview starts even if MariaDB is unavailable. If the terminal reports a database warning, check XAMPP MySQL and the connection settings in .env. Failed submissions can be retried after MariaDB recovers. Restart the dev server if you change .env. Production requires a successful database check before startup.
+
 ## Production deployment
 
 1. Deploy this directory as its own Node service. Leave the existing sibling client and server deployments alone. Use the domain root and forward the original Host header from your HTTPS proxy.
@@ -21,6 +23,14 @@ Open http://127.0.0.1:5174. Use separate databases for development and productio
 4. Configure DB_HOST, DB_PORT, DB_NAME, DB_USER and DB_PASSWORD for a private MariaDB instance. Run one instance. Set HOST to 0.0.0.0 for a container or 127.0.0.1 behind a same-host proxy. Configure PORT and enable TRUST_ONE_PROXY only when there is exactly one trusted proxy between the visitor and this service.
 5. Start with npm start. Terminate HTTPS at the hosting platform. Limit filesystem access to the service account. Back up the database, restrict staff access and define a retention and deletion process.
 6. Verify the public domain, enquiry delivery, authorised business details, applicable policy, campaign settings and consent before buying traffic. This project does not replace a live site automatically.
+
+## FAQ assistant
+
+Edit the questions, answers and search keywords in `src/faq.mjs`. The assistant ranks up to two entries and uses them as context for generation. It first checks for an available browser language model without requesting a download. Otherwise it posts the question to `/api/faq` in Express. Keep `faq-api.mjs` alongside `server.mjs` when deploying.
+
+For server generation, set `FAQ_MODEL_URL` to the full chat completions endpoint, `FAQ_MODEL` to the deployed model name and `FAQ_API_KEY` if required. Use a trusted HTTPS provider or a local loopback endpoint. Restart the server after editing `.env`. The provider receives the question and matching FAQs. Keep credentials out of client variables.
+
+Without a model or when the endpoint is unavailable, the browser shows saved answers and their source links. Unmatched questions direct visitors to the enquiry form. FAQ search does not use MariaDB.
 
 ## Enquiries
 

@@ -194,6 +194,17 @@ export function Showcase({ ask }: { ask: Ask }) {
   const [index, select] = useState(0),
     [mobile, device] = useState(false),
     [compare, mode] = useState(false);
+  useEffect(() => {
+    // Keep manual choices until the layout switches between one and two columns.
+    const narrow = window.matchMedia("(max-width: 760px)");
+    const syncDevices = () => {
+      device(narrow.matches);
+      mode(narrow.matches);
+    };
+    syncDevices();
+    narrow.addEventListener("change", syncDevices);
+    return () => narrow.removeEventListener("change", syncDevices);
+  }, []);
   const { category, description, nextStep } = portfolio[index];
   function devices(state: boolean, set: (v: boolean) => void) {
     return (
@@ -220,8 +231,8 @@ export function Showcase({ ask }: { ask: Ask }) {
             <span className="pill">Website examples</span>
             <h2>See what we can build for you.</h2>
             <p>
-              Choose an industry to see a sample homepage. Use the computer and
-              phone icons to switch between desktop and mobile views.
+              Choose an industry to see a sample homepage. The preview fits your
+              screen. Use the icons to switch views.
             </p>
           </div>
           <div className="tabs">
@@ -280,7 +291,7 @@ export function Showcase({ ask }: { ask: Ask }) {
             Before {devices(compare, mode)} After
           </div>
           <ComparisonSlider mobile={compare} />
-          <button className="btn blue" onClick={() => ask({ need: needs[1] })}>
+          <button className="btn" onClick={() => ask({ need: needs[1] })}>
             Transform my website <ArrowRight />
           </button>
         </div>

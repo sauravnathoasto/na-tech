@@ -78,6 +78,55 @@ test("comparison sweeps back and forth and supports manual control", async ({
     page.getByRole("button", { name: "Play comparison" }),
   ).toBeVisible();
 });
+test("previews follow browser width and preserve manual choices", async ({
+  page,
+}) => {
+  const resize = (width) => page.setViewportSize({ width, height: 850 });
+  const portfolio = page.locator("#work");
+  await resize(390);
+  await page.reload();
+  await expect(page.locator(".device.mobile")).toHaveCount(2);
+  await expect(portfolio.getByLabel("Mobile preview")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await portfolio.getByLabel("Desktop preview").click();
+  await portfolio.getByRole("button", { name: "Beauty" }).click();
+  await resize(760);
+  await expect(portfolio.locator(".device.mobile")).toHaveCount(0);
+  await expect(page.locator(".compare.mobile")).toHaveCount(1);
+  await resize(761);
+  await expect(page.locator(".device.mobile")).toHaveCount(0);
+  await expect(portfolio.getByLabel("Desktop preview")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await resize(760);
+  await expect(page.locator(".device.mobile")).toHaveCount(2);
+  await expect(
+    portfolio.getByRole("button", { name: "Beauty" }),
+  ).toHaveAttribute("aria-pressed", "true");
+});
+test("original navigation links work on desktop and mobile", async ({
+  page,
+}) => {
+  const nav = page.getByRole("navigation", { name: "Main" });
+  const labels = ["Our work", "Services", "Why us", "Process"];
+  await page.setViewportSize({ width: 768, height: 800 });
+  await expect(nav.getByRole("link")).toHaveText(labels);
+  await nav.getByText("Services").click();
+  await expect(nav.getByText("Services")).toHaveAttribute(
+    "aria-current",
+    "location",
+  );
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.locator(".menu").click();
+  await expect(nav.getByRole("link")).toHaveText(labels);
+  await expect(nav.getByText("Our work")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(nav).toBeHidden();
+  await expect(page.locator(".menu")).toBeFocused();
+});
 test("responsive layout, portfolio, slider and editing", async ({ page }) => {
   for (const width of [
     1920, 1600, 1440, 1366, 1280, 1024, 768, 430, 390, 375, 360, 320,
@@ -88,7 +137,7 @@ test("responsive layout, portfolio, slider and editing", async ({ page }) => {
     ).toBe(width);
   }
   await page.click(".menu");
-  await page.click('nav a[href="#work"]');
+  await page.getByRole("link", { name: "Our work", exact: true }).click();
   await page.locator(".compare input").press("ArrowRight");
   await expect(page.locator(".compare input")).toHaveValue("45");
   await page.click(".tabs>button:nth-child(2)");
@@ -115,7 +164,7 @@ test("responsive layout, portfolio, slider and editing", async ({ page }) => {
   await next();
   await expect(page.locator(".survey")).toContainText("Dew Form");
   await expect(page.locator(".review").first()).toContainText("Small business");
-  await page.click("button[type=submit]");
+  await page.click("#quote button[type=submit]");
   await expect(page.locator("[role=status]")).toContainText("Thank you");
 });
 test("callback bypasses technical steps and retries failed delivery", async ({
@@ -144,6 +193,55 @@ test("callback bypasses technical steps and retries failed delivery", async ({
   expect(data.tech).toBe("");
   await expect(page.locator("[role=status]")).toContainText("Thank you");
 });
+test("FAQ retrieves answers, opens sources and works offline on mobile", async ({
+  page,
+}) => {
+  await page.evaluate(() =>
+    Object.defineProperty(window, "LanguageModel", { value: undefined }),
+  );
+  const panel = page.locator("#faq");
+  const input = panel.getByRole("textbox");
+  await input.fill("Do you work with Shopify?");
+  await input.press("Enter");
+  await expect(panel.locator(".faq-reply")).toContainText("WooCommerce");
+  await panel.locator(".faq-reply button").first().click();
+  await expect(panel.locator("details[open]")).toContainText("Shopify");
+  await panel.getByText("Show fewer questions").click();
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.route("**/api/faq", (route) => route.abort());
+  await input.fill("What is the weather today?");
+  await input.press("Enter");
+  await expect(panel.getByText(/couldn’t find/)).toBeVisible();
+  await input.fill("");
+  await panel.getByText("How much will it cost?").click();
+  await expect(panel.locator(".faq-reply")).toContainText("price depends");
+  expect(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
+    true,
+  );
+});
+test("FAQ uses available browser generation with matching context", async ({
+  page,
+}) => {
+  await page.evaluate(() =>
+    Object.defineProperty(window, "LanguageModel", {
+      value: {
+        availability: async () => "available",
+        create: async ({ initialPrompts }) => ({
+          prompt: async () =>
+            initialPrompts[0].content.includes("milestones")
+              ? "We agree milestones with you."
+              : "UNKNOWN",
+          destroy() {},
+        }),
+      },
+    }),
+  );
+  await page.locator("#faq").getByText("How long will it take?").click();
+  await expect(page.locator(".faq-reply")).toContainText("AI answer");
+  await expect(page.locator(".faq-reply")).toContainText(
+    "We agree milestones with you.",
+  );
+});
 test("consent and optional site URL", async ({ page }) => {
   await page.getByRole("button", { name: "Cookie preferences" }).click();
   await page.getByText("Reject optional").click();
@@ -154,7 +252,7 @@ test("consent and optional site URL", async ({ page }) => {
   ).toBe(0);
   await page.getByText("Revamp my website").click();
   await page.getByRole("button", { name: "Startup", exact: true }).click();
-  const next = () => page.locator("form button[type=submit]").click();
+  const next = () => page.locator("#quote form button[type=submit]").click();
   await next();
   await page.getByRole("button", { name: "Yes", exact: true }).click();
   await page.fill("input[name=url]", "invalid");

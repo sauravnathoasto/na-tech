@@ -4,7 +4,6 @@ import {
   ArrowUpRight,
   Menu,
   X,
-  Plus,
   ChevronRight,
   ChevronLeft,
   Pause,
@@ -17,7 +16,6 @@ import {
   services,
   problems,
   process,
-  faq,
   variants,
   free,
   quote,
@@ -27,6 +25,7 @@ import { needs, types } from "./options.mjs";
 import { Network, Art, Showcase } from "./Visuals";
 import { Enquiry, type Preset } from "./Enquiry";
 import { track, useConsent } from "./consent";
+import { Faq } from "./FaqSection";
 import "./style.css";
 
 const nav = [
@@ -207,15 +206,18 @@ function Pain() {
 }
 export default function App() {
   const [preset, ask] = useState<Preset | null>(null);
+  const menuButton = useRef<HTMLButtonElement>(null);
   const [menu, toggle] = useState(false),
     [active, set] = useState(""),
-    [scrolled, fill] = useState(false),
     [hide, bar] = useState(false),
     [variant, headline] = useState("");
   const consent = useConsent(),
     privacy = useRef<HTMLDialogElement>(null);
-  function jump(to: Preset = {}, event = "consultation_cta_click") {
+  function closeNavigation() {
     toggle(false);
+  }
+  function jump(to: Preset = {}, event = "consultation_cta_click") {
+    closeNavigation();
     track(event);
     ask({ ...to });
   }
@@ -238,7 +240,6 @@ export default function App() {
     const sections = Array.from(document.querySelectorAll("main section[id]"));
     const form = document.getElementById("quote")!;
     function update() {
-      fill(scrollY > 26);
       const current = sections.findLast(
         (e) => e.getBoundingClientRect().top < innerHeight * 0.4,
       );
@@ -246,20 +247,41 @@ export default function App() {
       const r = form.getBoundingClientRect();
       bar(r.top < innerHeight && r.bottom > 0);
     }
-    function close(e: KeyboardEvent) {
-      if (e.key === "Escape") toggle(false);
-    }
     update();
     addEventListener("scroll", update, { passive: true });
     addEventListener("resize", update);
-    addEventListener("keydown", close);
     return () => {
       watch.disconnect();
       removeEventListener("scroll", update);
       removeEventListener("resize", update);
-      removeEventListener("keydown", close);
     };
   }, []);
+  useEffect(() => {
+    if (!menu) return;
+    document
+      .querySelector<HTMLAnchorElement>("#nav > a")
+      ?.focus({ preventScroll: true });
+    function dismiss(event: Event) {
+      if (!(event.target instanceof Element)) return;
+      if (!event.target.closest("#nav, .menu")) toggle(false);
+    }
+    function escape(event: KeyboardEvent) {
+      if (event.key !== "Escape") return;
+      toggle(false);
+      menuButton.current?.focus();
+    }
+    const compact = window.matchMedia("(max-width: 760px)");
+    compact.addEventListener("change", closeNavigation);
+    document.addEventListener("pointerdown", dismiss);
+    document.addEventListener("focusin", dismiss);
+    document.addEventListener("keydown", escape);
+    return () => {
+      compact.removeEventListener("change", closeNavigation);
+      document.removeEventListener("pointerdown", dismiss);
+      document.removeEventListener("focusin", dismiss);
+      document.removeEventListener("keydown", escape);
+    };
+  }, [menu]);
   const campaignPreset =
     presets[
       (
@@ -275,15 +297,15 @@ export default function App() {
       <a className="skip" href="#main">
         Skip to content
       </a>
-      <header className={scrolled || menu ? "fixed" : ""}>
+      <header>
         <div className="navwrap">
           <Logo />
-          <nav className={menu ? "open" : ""} id="nav">
+          <nav className={menu ? "open" : ""} id="nav" aria-label="Main">
             {nav.map(([id, label]) => (
               <a
                 key={id}
                 aria-current={active === id ? "location" : undefined}
-                onClick={() => toggle(false)}
+                onClick={closeNavigation}
                 href={"#" + id}
               >
                 {label}
@@ -298,6 +320,7 @@ export default function App() {
           </button>
           <button
             className="menu"
+            ref={menuButton}
             aria-expanded={menu}
             aria-controls="nav"
             aria-label="Menu"
@@ -490,23 +513,7 @@ export default function App() {
           </section>
         )}
         <Enquiry preset={preset} privacy={notice} free={free} />
-        <section id="faq" className="band ice">
-          <div className="wrap">
-            <div className="heading">
-              <span className="pill">FAQs</span>
-              <h2>Questions before we get started?</h2>
-            </div>
-            {faq.map(([q, a]) => (
-              <details name="faq" key={q}>
-                <summary>
-                  {q}
-                  <Plus />
-                </summary>
-                <p>{a}</p>
-              </details>
-            ))}
-          </div>
-        </section>
+        <Faq onContact={() => jump()} />
         <section className="final band">
           <div className="heading">
             <h2>
@@ -617,7 +624,7 @@ export default function App() {
       {consent.panel}
       {!hide && !menu && !consent.panel && (
         <div className="sticky" role="group" aria-label="Quick contact">
-          <button className="btn blue" onClick={() => jump()}>
+          <button className="btn" onClick={() => jump()}>
             {free ? "Get a free quote" : "Get a quote"}
             <ArrowRight size={18} aria-hidden="true" />
           </button>

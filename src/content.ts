@@ -126,68 +126,6 @@ export const process = [
     "Choose how to manage updates, review feedback and plan improvements.",
   ],
 ];
-export const faq = [
-  [
-    "How much does a website cost in the UK?",
-    "The price depends on the pages, content and integrations you need. Share a brief and we’ll outline the scope and costs. The budget ranges above are planning guides.",
-  ],
-  [
-    "How long does it take to build a website?",
-    "Content readiness, feedback and features all affect timing. We’ll agree milestones once we understand the project.",
-  ],
-  [
-    "Can you redesign my existing website?",
-    "Yes. We can review what works, map important URLs and plan changes around your current customers.",
-  ],
-  [
-    "Can you build a website for a small business?",
-    "Yes. We can start with a focused set of services, examples and a simple contact route.",
-  ],
-  [
-    "Will my website work properly on mobile devices?",
-    "We design for small screens and test key journeys including menus, forms and checkout across agreed devices.",
-  ],
-  [
-    "Can you build an e-commerce website?",
-    "Yes. We can plan product pages, stock management, checkout and payment options around how you sell.",
-  ],
-  [
-    "Do I need to understand website technology?",
-    "No. Skip the technology questions or request a call and explain the result you want.",
-  ],
-  [
-    "Can I update the website myself?",
-    "We can include an editor for products, pages or articles and show you how to make changes.",
-  ],
-  [
-    "Do you provide website maintenance?",
-    "Yes. We can discuss updates, backups and support separately from your build.",
-  ],
-  [
-    "Can you help with search engine optimisation?",
-    "We can plan your page structure, metadata, redirects and performance, and discuss ongoing search work.",
-  ],
-  [
-    "Will I own my website after completion?",
-    "We’ll specify ownership, access and any third-party licences in the proposal so you can review them before committing.",
-  ],
-  [
-    "Can we work together remotely?",
-    "Yes. We can review layouts, share feedback and discuss decisions by video call and email.",
-  ],
-  [
-    "Can you integrate online payments and booking systems?",
-    "Yes, subject to provider compatibility. Tell us which tools you already use so we can check them.",
-  ],
-  [
-    "What happens after I submit an enquiry?",
-    "We review your requirements and use your preferred contact method to discuss priorities and next steps.",
-  ],
-  [
-    "How do I get started?",
-    "Choose a service or request a call. You can leave your budget flexible and add examples later.",
-  ],
-];
 export const variants: Record<string, string> = {
   new: "Give your business a new website.",
   redesign: "Give your website a fresh start.",

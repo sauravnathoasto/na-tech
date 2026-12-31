@@ -698,7 +698,7 @@ export function Enquiry({
                 )}
                 <button
                   type="submit"
-                  className="btn blue"
+                  className="btn"
                   aria-live="polite"
                   disabled={busy}
                 >

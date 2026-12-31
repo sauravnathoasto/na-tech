@@ -62,6 +62,29 @@ test("Optional fields and service branches", () => {
   assert(valid({ ...phone, phone: "+44 20 7946 0123" }));
   assert(valid({ ...phone, phone: "+1 415 555 2671" }));
 });
+test("Database timeout returns 503 and the same enquiry can be retried", async (t) => {
+  delete process.env.CRM_URL;
+  const db = await testDatabase();
+  t.after(() => db.end());
+  const execute = t.mock.method(db, "execute");
+  execute.mock.mockImplementationOnce(async () => {
+    throw Object.assign(new Error("Connection timed out"), {
+      code: "ETIMEDOUT",
+    });
+  });
+  const server = api(db).listen(0, "127.0.0.1");
+  t.after(() => server.close());
+  await once(server, "listening");
+  const body = JSON.stringify({ ...sample, id: randomUUID() });
+  const send = () =>
+    fetch(`http://127.0.0.1:${server.address().port}/api/enquiries`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body,
+    });
+  assert.equal((await send()).status, 503);
+  assert.equal((await send()).status, 201);
+});
 test("Endpoint validates, stores once, rejects conflicting retries and rate limits", async (t) => {
   delete process.env.CRM_URL;
   const db = await testDatabase();
