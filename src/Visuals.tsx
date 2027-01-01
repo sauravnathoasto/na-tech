@@ -240,11 +240,12 @@ export function Showcase({ ask }: { ask: Ask }) {
     <section id="work" className="band dark">
       <div className="wrap">
         <div className="heading">
-          <span className="pill">Website examples</span>
-          <h2>See what we can build for you.</h2>
+          <span className="pill">Homepage concepts</span>
+          <h2>Three ways to design a homepage.</h2>
           <p>
-            Choose an industry to see a sample homepage. The preview fits your
-            screen. Use the icons to switch views.
+            Choose an industry to preview a sample site on desktop or mobile.
+            Each fictional business has a different goal, from selling products
+            to winning project enquiries.
           </p>
         </div>
         <div className="tabs">

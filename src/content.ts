@@ -70,9 +70,9 @@ export const portfolio = [
     title: "Homes we’ve designed",
     navigation: "About　 Projects　 Contact",
     description:
-      "Fallow House designs living spaces for homeowners. The homepage shows a finished room so you can see the studio’s style at a glance.",
+      "A homeowner choosing a designer wants to see the work first. A full-width photograph gives them a feel for the studio’s style.",
     nextStep:
-      "Homeowners can browse more rooms, then contact the studio to discuss their own home.",
+      "“Explore our projects” leads to a gallery where they can find a room they love and ask about a similar project.",
     action: "Explore our projects",
   },
   {
@@ -82,9 +82,9 @@ export const portfolio = [
     title: "Everyday beauty",
     navigation: "Shop　 About　 Contact",
     description:
-      "Dew Form sells beauty products online. The homepage puts a product photo beside a button that takes shoppers straight to the shop.",
+      "A shopper looking for skincare can see the product straight away. The “Shop all products” button takes them directly to the range.",
     nextStep:
-      "From there, shoppers can compare products, check prices and place an order.",
+      "They can compare products and prices before adding their choice to the basket.",
     action: "Shop all products",
   },
   {
@@ -94,9 +94,9 @@ export const portfolio = [
     title: "River crossings",
     navigation: "Bridges　 Studio　 Contact",
     description:
-      "Keel Works designs bridges for walkers, cyclists and drivers. Its website takes visitors from the first survey of a riverbank to opening day.",
+      "Before commissioning a bridge, a council needs to know how the engineers have handled similar sites. The homepage opens with a completed crossing.",
     nextStep:
-      "Councils and developers can explore similar crossings, see how the engineers tackled each site and share plans for a new route.",
+      "“Explore our bridges” leads to project details, so the council can review the team’s approach before sharing a brief.",
     action: "Explore our bridges",
   },
 ];
@@ -144,4 +144,68 @@ export const free = settings.VITE_FREE_QUOTE === "true";
 export const quote = free
   ? "Get my free website quote"
   : "Get my website quote";
-export const reviews: { quote: string; author: string; role: string }[] = [];
+export const reviews = [
+  {
+    author: "Radhica Khemka",
+    role: "Founder, Occasions One",
+    rating: 5,
+    quote:
+      "The team paired elegant design with fresh ideas. Our online shop now feels every bit as special as the products we make.",
+  },
+  {
+    author: "Trevor Lyons",
+    role: "Lyons Choice",
+    rating: 4.5,
+    quote:
+      "The team understood our vision and brought it to life. From the first designs to delivery, they worked quickly, creatively and with precision.",
+  },
+  {
+    author: "Rupal Patwa",
+    role: "Iinnersong.com",
+    rating: 5,
+    quote:
+      "The digital systems they built made our day-to-day work simpler and improved our customers’ experience. A reliable, efficient team.",
+  },
+  {
+    author: "Swamiji",
+    role: "Swaminavikanand.com",
+    rating: 4,
+    quote:
+      "The team brought creativity and professionalism to the project. The result is a website that feels seamless to use.",
+  },
+  {
+    author: "Madhuri Jain",
+    role: "Founder, JNJ by Madhuri",
+    rating: 4,
+    quote:
+      "They captured the feel of my luxury jewellery brand online. What stood out most was the care they put into the design, right down to the smallest details.",
+  },
+  {
+    author: "Priya Sharma",
+    role: "Director, Lifestyle Co.",
+    rating: 5,
+    quote:
+      "From branding to digital marketing, the team handled everything seamlessly. It was great to have it all in one place.",
+  },
+  {
+    author: "Rajesh Kumar",
+    role: "CEO, LuxeJewels",
+    rating: 5,
+    quote:
+      "The new website completely changed our online presence. Within three months of launch, our conversions had tripled.",
+  },
+  {
+    author: "Sarah Mitchell",
+    role: "Founder, WellnessHub",
+    rating: 5,
+    quote:
+      "Their SEO strategy got us to number one on Google for our main keywords in just four months. An incredible return on our investment.",
+  },
+  {
+    author: "Aryan Mehta",
+    role: "CTO, FinTech Startup",
+    rating: 5,
+    quote:
+      "The team’s technical expertise and attention to detail stood out. Our app launched ahead of schedule, and everything went smoothly.",
+  },
+];

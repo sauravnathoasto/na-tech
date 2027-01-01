@@ -75,7 +75,7 @@ function Process() {
     setPage: select,
     paused,
     setPaused,
-  } = useCarousel(process.length, 3000);
+  } = useCarousel(process.length, 5000);
   return (
     <section id="process" className="band ice">
       <div className="wrap">
@@ -104,9 +104,6 @@ function Process() {
           <div>
             <div aria-live={paused ? "polite" : "off"}>
               <div key={i} className="step-copy">
-                <small>
-                  Step {i + 1} / {process.length}
-                </small>
                 <h3>{process[i][0]}</h3>
                 <p>{process[i][1]}</p>
               </div>
@@ -152,21 +149,138 @@ const brands = [
 
 function BrandCarousel() {
   return (
-    <section className="brands" aria-label="Featured brands">
-      {[false, true].map((copy) => (
-        <ul className="brands-list" key={String(copy)} aria-hidden={copy}>
-          {brands.map(([slug, name]) => (
-            <li key={slug}>
-              <img
-                className={slug}
-                src={`/brands/${slug}.webp`}
-                alt={copy ? "" : name}
-                draggable={false}
-              />
-            </li>
-          ))}
-        </ul>
-      ))}
+    <section className="brands" aria-labelledby="brands-title">
+      <h2 id="brands-title">Brands we’ve worked with</h2>
+      <div className="brand-track">
+        {[false, true].map((copy) => (
+          <ul className="brands-list" key={String(copy)} aria-hidden={copy}>
+            {brands.map(([slug, name]) => (
+              <li key={slug}>
+                <img
+                  className={slug}
+                  src={`/brands/${slug}.webp`}
+                  alt={copy ? "" : name}
+                  draggable={false}
+                />
+              </li>
+            ))}
+          </ul>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function Testimonials() {
+  const track = useRef<HTMLDivElement>(null);
+  function move(direction: number) {
+    const row = track.current!;
+    const cards = row.children;
+    const stride =
+      cards[1].getBoundingClientRect().left -
+      cards[0].getBoundingClientRect().left;
+    let current = Math.round(row.scrollLeft / stride);
+    if (direction < 0 && current === 0) {
+      current = reviews.length;
+      row.scrollTo({ left: current * stride, behavior: "instant" });
+    }
+    row.scrollTo({ left: (current + direction) * stride });
+  }
+  useEffect(() => {
+    const row = track.current!;
+    const motion = matchMedia("(prefers-reduced-motion: reduce)");
+    let timer: number | undefined;
+    let inView = false;
+    function schedule() {
+      clearInterval(timer);
+      if (
+        inView &&
+        !motion.matches &&
+        !document.hidden &&
+        !row.matches(":focus-within")
+      ) {
+        timer = window.setInterval(() => move(1), 3000);
+      }
+    }
+    function wrap() {
+      const boundary = (row.children[reviews.length] as HTMLElement).offsetLeft;
+      // Fractional card widths can put the last snap point a pixel short.
+      if (row.scrollLeft >= boundary - 1) {
+        row.scrollTo({ left: row.scrollLeft - boundary, behavior: "instant" });
+      }
+    }
+    const observer = new IntersectionObserver(([entry]) => {
+      inView = entry.isIntersecting;
+      schedule();
+    });
+    observer.observe(row);
+    row.addEventListener("scroll", wrap);
+    motion.addEventListener("change", schedule);
+    document.addEventListener("visibilitychange", schedule);
+    const events = ["focus", "blur", "touchend"];
+    events.forEach((event) => row.addEventListener(event, schedule));
+    return () => {
+      clearInterval(timer);
+      observer.disconnect();
+      row.removeEventListener("scroll", wrap);
+      motion.removeEventListener("change", schedule);
+      document.removeEventListener("visibilitychange", schedule);
+      events.forEach((event) => row.removeEventListener(event, schedule));
+    };
+  }, []);
+  return (
+    <section
+      id="reviews"
+      className="band ice"
+      aria-labelledby="reviews-title"
+      aria-roledescription="carousel"
+    >
+      <div className="wrap">
+        <div className="heading">
+          <span className="pill">Client reviews</span>
+          <h2 id="reviews-title">What our clients say.</h2>
+        </div>
+        <div
+          className="testimonials"
+          ref={track}
+          tabIndex={0}
+          role="group"
+          aria-label="Client testimonials"
+          onKeyDown={(event) => {
+            if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
+            event.preventDefault();
+            move(event.key === "ArrowRight" ? 1 : -1);
+          }}
+        >
+          {/* The repeated cards keep the last slide full as it wraps. */}
+          {reviews
+            .concat(reviews.slice(0, 4))
+            .map(({ author, role, rating, quote }, index) => (
+              <figure key={index} aria-hidden={index >= reviews.length}>
+                <span
+                  className="rating"
+                  role="img"
+                  aria-label={rating + " out of 5 stars"}
+                >
+                  <span style={{ width: rating * 20 + "%" }}>★★★★★</span>
+                </span>
+                <blockquote>“{quote}”</blockquote>
+                <figcaption>
+                  <span className="monogram" aria-hidden="true">
+                    {author
+                      .split(" ")
+                      .map((word) => word[0])
+                      .join("")}
+                  </span>
+                  <div>
+                    {author}
+                    {role && <small>{role}</small>}
+                  </div>
+                </figcaption>
+              </figure>
+            ))}
+        </div>
+      </div>
     </section>
   );
 }
@@ -562,19 +676,7 @@ export default function App() {
           </div>
         </section>
         <Process />
-        {reviews.length > 0 && (
-          <section id="reviews" className="band">
-            <h2>What our clients say.</h2>
-            {reviews.map((r) => (
-              <blockquote key={r.author}>
-                {r.quote}
-                <cite>
-                  {r.author} · {r.role}
-                </cite>
-              </blockquote>
-            ))}
-          </section>
-        )}
+        {reviews.length > 0 && <Testimonials />}
         <Enquiry preset={preset} privacy={notice} free={free} />
         <Faq onContact={() => jump()} />
         <section className="final band">

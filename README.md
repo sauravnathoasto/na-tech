@@ -54,7 +54,7 @@ Use form_submitted for the main conversion. callback_requested and consultation_
 
 The original supplied logo is public/na-tech.png. The displayed WebP uses the same artwork. The concept layouts use Unsplash photographs of [an interior](https://images.unsplash.com/photo-1600210492486-724fe5c67fb0) and [a product](https://images.unsplash.com/photo-1608248543803-ba4f8c70ae0b). The Keel Works concept uses an AI-generated bridge image. These are illustrative briefs. The comparison is also illustrative.
 
-The footer uses contact details from the NathoAsto homepage and contact page. Privacy and cookie settings open locally. Free quotes were confirmed. Confirm the legal entity, applicable privacy wording, terms URL, WhatsApp number and any desired campaign-specific contact hours before adding them. Add approved client proof only with permission. The reviews array is empty by default.
+The footer uses contact details from the NathoAsto homepage and contact page. Privacy and cookie settings open locally. Free quotes were confirmed. Confirm the legal entity, applicable privacy wording, terms URL, WhatsApp number and any desired campaign-specific contact hours before adding them. Add approved client proof only with permission. Edit the testimonials in the reviews array in src/content.ts.
 
 ## Verification
 

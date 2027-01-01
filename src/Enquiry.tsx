@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
   ArrowRight,
   Check,
   ChevronDown,
+  Globe,
   Phone,
   Plus,
   X,
@@ -28,6 +29,205 @@ import {
   current,
 } from "./options.mjs";
 import { track, campaign } from "./consent";
+
+const callingCodes = [
+  ["+44", "UK"],
+  ["+91", "India"],
+  ["+1", "USA"],
+  ["", "Other"],
+];
+
+function internationalPhone(code: string, value: string) {
+  const number = value.trim().replace(/[\s().-]/g, "");
+  if (!number || !code) return number;
+  const local =
+    code === "+1"
+      ? number.replace(/^1(?=\d{10}$)/, "")
+      : number.replace(/^0/, "");
+  return code + local;
+}
+
+function CountryFlag({ code }: { code: string }) {
+  if (!code) return <Globe size={18} aria-hidden="true" />;
+  return (
+    <svg className="country-flag" viewBox="0 0 24 16" aria-hidden="true">
+      {code === "+44" ? (
+        <>
+          <rect width="24" height="16" fill="#183569" />
+          <path d="M0 0l24 16M0 16L24 0" stroke="white" strokeWidth="3" />
+          <path d="M0 0l24 16M0 16L24 0" stroke="#c62039" />
+          <path d="M12 0v16M0 8h24" stroke="white" strokeWidth="5" />
+          <path d="M12 0v16M0 8h24" stroke="#c62039" strokeWidth="3" />
+        </>
+      ) : code === "+91" ? (
+        <>
+          <rect width="24" height="16" fill="white" />
+          <path d="M0 0h24v5.33H0z" fill="#f93" />
+          <path d="M0 16h24v-5.33H0z" fill="#138808" />
+          <circle cx="12" cy="8" r="1.9" fill="none" stroke="#17408b" />
+        </>
+      ) : (
+        <>
+          <rect width="24" height="16" fill="white" />
+          <path
+            d="M0 .6h24M0 3.1h24M0 5.5h24M0 8h24M0 10.5h24M0 12.9h24M0 15.4h24"
+            stroke="#b22234"
+            strokeWidth="1.23"
+          />
+          <rect width="11" height="8.6" fill="#263867" />
+          <path d="M1 2h9M2 4h8M1 6h9" stroke="white" strokeDasharray="1 1" />
+        </>
+      )}
+    </svg>
+  );
+}
+
+function PhoneField({
+  code,
+  number,
+  invalid,
+  onChange,
+}: {
+  code: string;
+  number: string;
+  invalid: boolean;
+  onChange: (code: string, number: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
+  const country = callingCodes.find(([prefix]) => prefix === code)?.[1];
+  useLayoutEffect(() => {
+    if (!open) return;
+    const field = root.current!;
+    const list = menu.current!;
+    list.showPopover?.();
+    function position() {
+      const rect = field.getBoundingClientRect();
+      const below = innerHeight - rect.bottom - 14;
+      const above = rect.top - 14;
+      const flip = below < list.scrollHeight + 2 && above > below;
+      list.style.maxHeight = Math.max(0, flip ? above : below) + "px";
+      list.style.top =
+        (flip ? rect.top - list.offsetHeight - 6 : rect.bottom + 6) + "px";
+      list.style.left =
+        Math.max(8, Math.min(rect.left, innerWidth - list.offsetWidth - 8)) +
+        "px";
+    }
+    position();
+    window.addEventListener("resize", position);
+    document.addEventListener("scroll", position, true);
+    function dismiss(event: PointerEvent) {
+      if (!field.contains(event.target as Node)) setOpen(false);
+    }
+    document.addEventListener("pointerdown", dismiss);
+    return () => {
+      window.removeEventListener("resize", position);
+      document.removeEventListener("scroll", position, true);
+      document.removeEventListener("pointerdown", dismiss);
+    };
+  }, [open]);
+
+  return (
+    <div
+      ref={root}
+      className="phone-fields"
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+      }}
+      onKeyDown={(event) => {
+        if (event.target instanceof HTMLInputElement) return;
+        if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+          event.preventDefault();
+          const down = event.key === "ArrowDown";
+          setOpen(true);
+          requestAnimationFrame(() => {
+            const items = Array.from(
+              menu.current?.querySelectorAll("button") ?? [],
+            );
+            const index = items.findIndex(
+              (item) => item === document.activeElement,
+            );
+            const next =
+              index < 0
+                ? down
+                  ? 0
+                  : items.length - 1
+                : (index + (down ? 1 : -1) + items.length) % items.length;
+            items[next]?.focus();
+          });
+        }
+        if (open && event.key === "Escape") {
+          event.preventDefault();
+          setOpen(false);
+          trigger.current?.focus();
+        }
+      }}
+    >
+      <button
+        ref={trigger}
+        type="button"
+        className="phone-trigger"
+        aria-label={["Country code", country, code].join(" ").trim()}
+        aria-expanded={open}
+        aria-controls={open ? "dial-codes" : undefined}
+        onClick={() => setOpen(!open)}
+      >
+        <CountryFlag code={code} />
+        {code || "Other"}
+        <ChevronDown size={14} aria-hidden="true" />
+      </button>
+      {open && (
+        <div
+          ref={menu}
+          popover="manual"
+          id="dial-codes"
+          role="group"
+          aria-label="Choose country code"
+        >
+          {callingCodes.map(([prefix, name]) => (
+            <button
+              type="button"
+              key={prefix}
+              aria-pressed={prefix === code}
+              onClick={() => {
+                if (prefix !== code)
+                  onChange(prefix, number.startsWith("+") ? "" : number);
+                setOpen(false);
+                trigger.current?.focus({ preventScroll: true });
+              }}
+            >
+              <CountryFlag code={prefix} />
+              <span>{name}</span>
+              <span className="dial-prefix">{prefix}</span>
+              {prefix === code && <Check size={16} aria-hidden="true" />}
+            </button>
+          ))}
+        </div>
+      )}
+      <input
+        id="phone"
+        name="phone"
+        type="tel"
+        autoComplete="tel"
+        required
+        maxLength={32}
+        value={number}
+        placeholder={code ? "Phone number" : "+country code and number"}
+        aria-invalid={invalid}
+        onFocus={() => setOpen(false)}
+        onChange={(event) => {
+          const value = event.target.value.trimStart();
+          if (!value.startsWith("+")) return onChange(code, value);
+          const prefix =
+            callingCodes.find(([dial]) => value.startsWith(dial))?.[0] ?? "";
+          onChange(prefix, value.slice(prefix.length).trimStart());
+        }}
+      />
+    </div>
+  );
+}
 
 export type Preset = {
   need?: string;
@@ -280,6 +480,7 @@ export function Enquiry({
   free: boolean;
 }) {
   const [a, set] = useState(blank),
+    [callingCode, setCallingCode] = useState("+44"),
     [step, go] = useState(0),
     [errors, report] = useState<Record<string, string>>({});
   const [status, change] = useState(""),
@@ -348,6 +549,7 @@ export function Enquiry({
     const fresh = done.current;
     if (fresh) {
       set(blank);
+      setCallingCode("+44");
       done.current = false;
       begun.current = false;
       id.current = "";
@@ -422,7 +624,7 @@ export function Enquiry({
       references: call ? [] : a.references.filter((x) => x.trim()),
       features: call ? [] : a.features,
       notes: call ? "" : a.notes,
-      phone: a.phone.trim(),
+      phone: internationalPhone(callingCode, a.phone),
       method: call ? methods[0] : a.method,
     };
   }
@@ -491,21 +693,12 @@ export function Enquiry({
             (
               {
                 name: "name",
-                phone: "tel",
                 email: "email",
                 company: "organization",
               } as Record<string, string>
             )[k] || "off"
           }
-          maxLength={
-            kind === "url"
-              ? 500
-              : kind === "email"
-                ? 254
-                : kind === "tel"
-                  ? 32
-                  : 100
-          }
+          maxLength={kind === "url" ? 500 : kind === "email" ? 254 : 100}
           value={String(a[k])}
           placeholder={placeholder}
           aria-invalid={!!errors[k]}
@@ -672,7 +865,10 @@ export function Enquiry({
                   max={route.length}
                 />
               </div>
-              <div key={step} className={step === 5 ? "stage budget-stage" : "stage"}>
+              <div
+                key={step}
+                className={step === 5 ? "stage budget-stage" : "stage"}
+              >
                 {a.project && (
                   <button
                     className="chip"
@@ -795,12 +991,19 @@ export function Enquiry({
                       {input("name")}
                       {input("company", true)}
                       {input("email", false, "you@business.co.uk", "email")}
-                      {input(
-                        "phone",
-                        false,
-                        "UK, US, India or +country code",
-                        "tel",
-                      )}
+                      <div>
+                        <label htmlFor="phone">{text.phone}</label>
+                        <PhoneField
+                          code={callingCode}
+                          number={a.phone}
+                          invalid={!!errors.phone}
+                          onChange={(code, number) => {
+                            setCallingCode(code);
+                            update("phone", number);
+                          }}
+                        />
+                        {error("phone")}
+                      </div>
                     </div>
                     {call ? (
                       <p>We’ll call you to discuss your project.</p>

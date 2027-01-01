@@ -42,14 +42,21 @@ test("Website Check rotates without controls and Process pauses independently", 
   await steps.locator(".timeline button").last().click();
   await page.clock.fastForward(3000);
   await expect(current).toHaveText("Updates take too long");
-  await expect(steps.locator("small")).toHaveText("Step 1 / 6");
-  await page.clock.fastForward(3000);
+  const title = steps.locator(".step-copy h3");
+  await expect(title).toHaveText("Ongoing support");
+  await page.clock.fastForward(2000);
+  await expect(title).toHaveText("Discovery");
+  await page.clock.fastForward(1000);
   await expect(current).toHaveText("Your site looks dated");
-  await expect(steps.locator("small")).toHaveText("Step 2 / 6");
+  await page.clock.fastForward(4000);
+  await expect(title).toHaveText("Strategy & planning");
   await steps.getByLabel("Pause process carousel").click();
   await steps.getByText("Next step").click();
   await page.clock.fastForward(6100);
-  await expect(steps.locator("small")).toHaveText("Step 3 / 6");
+  await expect(title).toHaveText("Design");
+  await steps.getByRole("button", { name: "5 Testing & launch" }).click();
+  await expect(title).toHaveText("Testing & launch");
+  await expect(steps).not.toContainText(/Step \d+ \/ 6/);
 });
 test("comparison sweeps back and forth and supports manual control", async ({
   page,
@@ -124,7 +131,7 @@ test("original navigation links work on desktop and mobile", async ({
   page,
 }) => {
   const nav = page.getByRole("navigation", { name: "Main" });
-  const labels = ["Our work", "Services", "Why us", "Process", "Contact"];
+  const labels = ["Our work", "Services", "Why us", "Process", "Reviews", "Contact"];
   await page.setViewportSize({ width: 768, height: 800 });
   await expect(nav.getByRole("link")).toHaveText(labels);
   await nav.getByText("Services").click();
@@ -146,6 +153,53 @@ test("original navigation links work on desktop and mobile", async ({
   await page.locator("header .brand").click();
   await page.locator("header .btn").click();
   await expect(page.locator("#quote form")).toBeInViewport();
+});
+test("client logos precede the design concepts and reviews follow the process", async ({ page }) => {
+  const logos = page.locator('.brands-list[aria-hidden="false"] img');
+  await expect(logos).toHaveCount(12);
+  await expect.poll(() => logos.evaluateAll(images => images.every(img => img.naturalWidth > 0 && img.alt))).toBe(true);
+  await expect(page.locator(".brands ~ #work .heading")).toContainText("fictional business");
+  await expect(page.locator("#process + #reviews + #quote")).toHaveCount(1);
+});
+test("client reviews resize, wrap and support keyboard navigation", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const section = page.locator("#reviews");
+  const row = section.locator(".testimonials");
+  const cards = row.locator('figure[aria-hidden="false"]');
+  await page.locator('nav a[href="#reviews"]').click();
+  await expect(section).toBeInViewport();
+  await expect(cards).toHaveCount(9);
+  await expect(cards.first()).toContainText("Radhica Khemka");
+  await expect(section.getByRole("button")).toHaveCount(0);
+  await expect(row.getByRole("img", { name: "4.5 out of 5 stars" })).toHaveCount(1);
+  for (const [width, count] of [[1280, 4], [768, 2], [320, 1]]) {
+    await page.setViewportSize({ width, height: 850 });
+    await section.scrollIntoViewIfNeeded();
+    await expect(cards.nth(count - 1)).toBeInViewport({ ratio: 0.98 });
+    await expect(cards.nth(count)).not.toBeInViewport();
+    await row.press("ArrowLeft");
+    await expect(cards.last()).toBeInViewport({ ratio: 0.98 });
+    await row.press("ArrowRight");
+    await expect(cards.first()).toBeInViewport({ ratio: 0.98 });
+  }
+});
+test("client reviews advance one card every three seconds", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.clock.install();
+  await page.mouse.move(0, 0);
+  await page.locator("#reviews").scrollIntoViewIfNeeded();
+  const row = page.locator(".testimonials");
+  await expect(row).toBeInViewport();
+  await row.hover();
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.clock.runFor(2800);
+  await expect(row.locator("figure").first()).toBeInViewport({ ratio: 0.98 });
+  await page.clock.runFor(500);
+  await expect(row.locator("figure").nth(4)).toBeInViewport({ ratio: 0.98 });
+  await row.focus();
+  await page.clock.fastForward(6200);
+  await expect(row.locator("figure").nth(1)).toBeInViewport({ ratio: 0.98 });
+  await expect(row.locator("figure").nth(5)).not.toBeInViewport();
 });
 test("industry options stay aligned and support custom entries", async ({
   page,
@@ -247,9 +301,19 @@ test("responsive layout, portfolio, slider and editing", async ({ page }) => {
   await next();
   await page.fill("[name=name]", "Alex Example");
   await page.fill("[name=email]", "alex@example.org");
-  await page.fill("[name=phone]", "4155552671");
+  const code = page.getByRole("button", { name: /^Country code/ });
+  await expect(code).toHaveAccessibleName("Country code UK +44");
+  await code.click();
+  await expect(page.locator("#dial-codes button")).toHaveCount(4);
+  await code.press("Escape");
+  await expect(code).toHaveAttribute("aria-expanded", "false");
+  await code.click();
+  await click("India +91");
+  await expect(code).toHaveAccessibleName("Country code India +91");
+  await page.fill("[name=phone]", "9876543210");
   await click("Email");
   await click("Review answers");
+  await expect(page.locator(".survey")).toContainText("+919876543210");
   await expect(page.locator(".survey")).toContainText("I’m flexible");
   await click("Edit Business");
   await click("Small business");
@@ -289,6 +353,7 @@ test("callback bypasses technical steps and retries failed delivery", async ({
   const request = page.waitForRequest("**/api/enquiries");
   await click("Request my callback");
   const data = (await request).postDataJSON();
+  expect(data.phone).toBe("+442079460123");
   expect(data.attribution).toEqual({});
   expect(data.tech).toBe("");
   await expect(page.locator("[role=status]")).toContainText("Thank you");
@@ -440,6 +505,8 @@ test("maintenance combines with services, validates and saves the right answers"
   await choose("Review answers");
   await expect(errors).toContainText("valid UK");
   const phone = form.locator("[name=phone]");
+  await form.getByRole("button", { name: /^Country code/ }).click();
+  await choose("USA +1");
   await phone.fill("4");
   const box = await phone.boundingBox();
   await phone.pressSequentially("155552671");
@@ -455,7 +522,7 @@ test("maintenance combines with services, validates and saves the right answers"
     current: "",
     changes: ["Mobile experience"],
     url: "https://example.org",
-    phone: "4155552671",
+    phone: "+14155552671",
     budget: "£500 – £2,000",
     timeline: "In a week",
   });
@@ -590,12 +657,18 @@ test("enquiry fits the viewport from business through confirmation", async ({
   }
   await click("Continue");
   await check();
+  const picker = form.getByRole("button", { name: /^Country code/ });
+  await picker.click();
+  await check();
+  await expect(form.locator("#dial-codes")).toBeVisible();
+  await picker.click();
   await form.locator("[name=name]").fill("Alex Example");
   await form.locator("[name=email]").fill("alex@example.org");
-  await form.locator("[name=phone]").fill("4155552671");
+  await form.locator("[name=phone]").fill("020 7946 0123");
   await click("Email");
   await click("Review answers");
   await expect(form).toContainText("£5,000 – £10,000+");
+  await expect(form).toContainText("+442079460123");
   await check();
   await form.locator("[type=submit]").click();
   await expect(form.getByRole("status")).toContainText("Thank you");
