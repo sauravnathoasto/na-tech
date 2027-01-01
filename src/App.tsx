@@ -1,16 +1,5 @@
 import { useEffect, useState, useRef } from "react";
-import {
-  ArrowRight,
-  ArrowUpRight,
-  Menu,
-  X,
-  ChevronRight,
-  ChevronLeft,
-  Pause,
-  Play,
-  Check,
-  Phone,
-} from "lucide-react";
+import { ArrowRight, Menu, X, Pause, Play, Check, Phone } from "lucide-react";
 import {
   settings,
   services,
@@ -22,7 +11,7 @@ import {
   reviews,
 } from "./content";
 import { needs, types } from "./options.mjs";
-import { Network, Art, Showcase } from "./Visuals";
+import { Network, Art, Showcase, Comparison } from "./Visuals";
 import { Enquiry, type Preset } from "./Enquiry";
 import { track, useConsent } from "./consent";
 import { Faq } from "./FaqSection";
@@ -34,6 +23,7 @@ const nav = [
   ["why", "Why us"],
   ["process", "Process"],
   ...(reviews.length ? [["reviews", "Reviews"]] : []),
+  ["quote", "Contact"],
 ];
 const presets = [
   { need: needs[0], type: types[0] },
@@ -53,15 +43,20 @@ const reasons = [
   "Room to grow",
   "Ongoing support",
 ];
-function Logo() {
+function Logo({ onClick }: { onClick?: () => void }) {
   return (
-    <a href="#top" aria-label="NA TECH home" className="brand">
+    <a
+      href="#top"
+      aria-label="NA TECH home"
+      className="brand"
+      onClick={onClick}
+    >
       <img src="/na-tech.webp" width="72" height="48" alt="" />
       NA TECH
     </a>
   );
 }
-function useCarousel(pages: number) {
+function useCarousel(pages: number, delay: number) {
   const [page, setPage] = useState(0);
   const [paused, setPaused] = useState(false);
   useEffect(() => {
@@ -69,9 +64,9 @@ function useCarousel(pages: number) {
   }, []);
   useEffect(() => {
     if (paused) return;
-    const timer = window.setTimeout(() => setPage((page + 1) % pages), 6000);
+    const timer = window.setTimeout(() => setPage((page + 1) % pages), delay);
     return () => window.clearTimeout(timer);
-  }, [page, pages, paused]);
+  }, [page, pages, paused, delay]);
   return { page, setPage, paused, setPaused };
 }
 function Process() {
@@ -80,7 +75,7 @@ function Process() {
     setPage: select,
     paused,
     setPaused,
-  } = useCarousel(process.length);
+  } = useCarousel(process.length, 3000);
   return (
     <section id="process" className="band ice">
       <div className="wrap">
@@ -140,9 +135,45 @@ function Process() {
     </section>
   );
 }
+const brands = [
+  ["izhaar", "Izhaar"],
+  ["lyons", "Lyons Choice"],
+  ["miraclebit", "MiracleBit"],
+  ["wah", "Wah Ji Wah"],
+  ["jewels", "Jewels & Jawaharat by Madhuri"],
+  ["angel", "Angel Croshet Swimwear"],
+  ["occasions", "Occasions by Radhica Khemka"],
+  ["two-suns", "Two Suns Travel"],
+  ["tree", "The Art of Ila"],
+  ["dr-pauls", "Dr Paul's Advanced Hair & Skin Solutions"],
+  ["sh", "Shree Handmades"],
+  ["sanae", "Sanae Thai Massage Therapy"],
+];
+
+function BrandCarousel() {
+  return (
+    <section className="brands" aria-label="Featured brands">
+      {[false, true].map((copy) => (
+        <ul className="brands-list" key={String(copy)} aria-hidden={copy}>
+          {brands.map(([slug, name]) => (
+            <li key={slug}>
+              <img
+                className={slug}
+                src={`/brands/${slug}.webp`}
+                alt={copy ? "" : name}
+                draggable={false}
+              />
+            </li>
+          ))}
+        </ul>
+      ))}
+    </section>
+  );
+}
+
 function Pain() {
   const pages = problems.length / 2;
-  const { page, setPage, paused, setPaused } = useCarousel(pages);
+  const { page, paused } = useCarousel(pages, 3000);
   return (
     <section id="problems" className="band ice">
       <div className="wrap">
@@ -158,14 +189,18 @@ function Pain() {
             customer choosing you?
           </p>
         </div>
-        <div className="problem-slides" aria-live={paused ? "polite" : "off"}>
-          {Array.from({ length: pages }, (_, slide) => (
-            <div className="four" key={slide} aria-hidden={page !== slide}>
-              {Array.from({ length: 4 }, (_, n) => {
+        <div className="problem-slides" data-paused={paused}>
+          {Array.from({ length: paused ? 1 : pages }, (_, slide) => (
+            <div
+              className="four"
+              key={slide}
+              aria-hidden={!paused && page !== slide}
+            >
+              {Array.from({ length: paused ? problems.length : 4 }, (_, n) => {
                 const i = (slide * 2 + n) % problems.length;
                 return (
                   <article key={i}>
-                    <Art i={i} />
+                    <Art i={i} variant="problem" />
                     <h3>{problems[i][0]}</h3>
                     <p>{problems[i][1]}</p>
                   </article>
@@ -173,32 +208,6 @@ function Pain() {
               })}
             </div>
           ))}
-        </div>
-        <div className="actions">
-          <button
-            aria-label="Previous problems"
-            className="round"
-            onClick={() => setPage((page + pages - 1) % pages)}
-          >
-            <ChevronLeft />
-          </button>
-          <span>
-            {page + 1} / {pages}
-          </span>
-          <button
-            aria-label="Next problems"
-            className="round"
-            onClick={() => setPage((page + 1) % pages)}
-          >
-            <ChevronRight />
-          </button>
-          <button
-            className="round"
-            aria-label={paused ? "Play carousel" : "Pause carousel"}
-            onClick={() => setPaused(!paused)}
-          >
-            {paused ? <Play size={17} /> : <Pause size={17} />}
-          </button>
         </div>
       </div>
     </section>
@@ -208,16 +217,31 @@ export default function App() {
   const [preset, ask] = useState<Preset | null>(null);
   const menuButton = useRef<HTMLButtonElement>(null);
   const [menu, toggle] = useState(false),
-    [active, set] = useState(""),
-    [hide, bar] = useState(false),
+    [active, setActive] = useState(""),
+    [quoteVisible, setQuoteVisible] = useState(false),
     [variant, headline] = useState("");
   const consent = useConsent(),
     privacy = useRef<HTMLDialogElement>(null);
   function closeNavigation() {
     toggle(false);
   }
+  function animateNavigation(control: HTMLElement) {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (control instanceof HTMLAnchorElement) {
+      control.animate(
+        [{ transform: "scaleX(0)" }, { transform: "scaleX(1)" }],
+        { duration: 260, easing: "ease-out", pseudoElement: "::after" },
+      );
+    } else {
+      control.animate(
+        [{ transform: "translateY(-2px)" }, { transform: "translateY(0)" }],
+        { duration: 260, easing: "ease-out" },
+      );
+    }
+  }
   function jump(to: Preset = {}, event = "consultation_cta_click") {
     closeNavigation();
+    setActive("quote");
     track(event);
     ask({ ...to });
   }
@@ -235,23 +259,22 @@ export default function App() {
       { threshold: 0.06 },
     );
     document
-      .querySelectorAll(".heading,.showcase")
+      .querySelectorAll(".heading,.showcase,#services article")
       .forEach((e) => watch.observe(e));
-    const sections = Array.from(document.querySelectorAll("main section[id]"));
+    const syncHash = () => setActive(location.hash.slice(1));
+    syncHash();
+    addEventListener("hashchange", syncHash);
     const form = document.getElementById("quote")!;
     function update() {
-      const current = sections.findLast(
-        (e) => e.getBoundingClientRect().top < innerHeight * 0.4,
-      );
-      set(current?.id || "");
       const r = form.getBoundingClientRect();
-      bar(r.top < innerHeight && r.bottom > 0);
+      setQuoteVisible(r.top < innerHeight && r.bottom > 0);
     }
     update();
     addEventListener("scroll", update, { passive: true });
     addEventListener("resize", update);
     return () => {
       watch.disconnect();
+      removeEventListener("hashchange", syncHash);
       removeEventListener("scroll", update);
       removeEventListener("resize", update);
     };
@@ -292,6 +315,29 @@ export default function App() {
       )[variant]
     ];
   const notice = () => privacy.current?.showModal();
+  const whatsapp = settings.VITE_PHONE && (
+    <a
+      className="whatsapp"
+      href={"https://wa.me/" + settings.VITE_PHONE.replace(/\D/g, "")}
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label="Chat with us on WhatsApp"
+      title="Chat with us on WhatsApp"
+    >
+      <svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true">
+        <path
+          d="M5 23a13 13 0 1 1 4 4l-6 2Z"
+          stroke="currentColor"
+          strokeWidth="2.4"
+          fill="none"
+        />
+        <path
+          fill="currentColor"
+          d="M10 9q-3 3 0 8t9 7q4 1 5-3v-1l-5-2-2 2q-4-2-5-5l2-2-2-5Z"
+        />
+      </svg>
+    </a>
+  );
   return (
     <div id="top">
       <a className="skip" href="#main">
@@ -299,24 +345,39 @@ export default function App() {
       </a>
       <header>
         <div className="navwrap">
-          <Logo />
+          <Logo onClick={() => setActive("")} />
           <nav className={menu ? "open" : ""} id="nav" aria-label="Main">
             {nav.map(([id, label]) => (
               <a
                 key={id}
                 aria-current={active === id ? "location" : undefined}
-                onClick={closeNavigation}
+                onClick={(event) => {
+                  if (
+                    event.ctrlKey ||
+                    event.metaKey ||
+                    event.shiftKey ||
+                    event.altKey
+                  )
+                    return;
+                  setActive(id);
+                  animateNavigation(event.currentTarget);
+                  closeNavigation();
+                }}
                 href={"#" + id}
               >
                 {label}
               </a>
             ))}
           </nav>
+          {quoteVisible && !menu && !consent.panel && whatsapp}
           <button
             className="btn"
-            onClick={() => jump({}, "navigation_cta_click")}
+            onClick={(event) => {
+              animateNavigation(event.currentTarget);
+              jump({}, "navigation_cta_click");
+            }}
           >
-            {free ? "Get a free quote" : "Get a quote"} <ArrowUpRight />
+            {free ? "Get a Free Quote" : "Get a Quote"}
           </button>
           <button
             className="menu"
@@ -336,20 +397,20 @@ export default function App() {
             <span className="pill">
               Web design &amp; development for UK businesses
             </span>
-            <h1>
+            <h1 className={variant ? "campaign-title" : "hero-title"}>
               {variant ? (
                 variants[variant]
               ) : (
                 <>
-                  Your website should <br />
-                  win you more business.
+                  We build <span>websites</span> <br />
+                  that turn <span>clicks</span> into{" "}
+                  <span className="result">clients</span>.
                 </>
               )}
             </h1>
-            <p>
-              We design and develop bespoke websites that help UK businesses
-              build credibility, attract the right customers and turn more
-              visitors into enquiries.
+            <p className="hero-copy">
+              Clear copy and thoughtful design guide your customers{" "}
+              <em>from first visit to first enquiry.</em>
             </p>
             <div className="actions">
               <button
@@ -374,7 +435,7 @@ export default function App() {
               </li>
               <li>
                 <Check aria-hidden="true" />
-                Presence in India and the USA
+                Global presence — UK, USA &amp; India
               </li>
               <li>
                 <Check aria-hidden="true" />
@@ -384,6 +445,7 @@ export default function App() {
           </div>
           <Network />
         </section>
+        <BrandCarousel />
         <Pain />
         <section className="interlude">
           <h3>It’s time your website worked harder for you.</h3>
@@ -391,6 +453,7 @@ export default function App() {
             Improve my website <ArrowRight />
           </button>
         </section>
+        <Showcase ask={jump} />
         <section className="band wash" id="services">
           <div className="wrap">
             <div className="heading">
@@ -408,7 +471,7 @@ export default function App() {
             <div className="grid sequence">
               {services.map(([name, copy, tags, cta], i) => (
                 <article key={name}>
-                  <Art i={i} />
+                  <Art i={i} variant="service" />
                   <h3>{name}</h3>
                   <p>{copy}</p>
                   <small>{tags}</small>
@@ -441,7 +504,7 @@ export default function App() {
             </div>
           </div>
         </section>
-        <Showcase ask={jump} />
+        <Comparison ask={jump} />
         <section id="why" className="band dark">
           <div className="wrap">
             <div className="heading">
@@ -544,14 +607,14 @@ export default function App() {
         <div className="wrap">
           <div className="footer-details">
             <div>
-              <Logo />
+              <Logo onClick={() => setActive("")} />
               <p>We design and build business websites and online shops.</p>
               <button className="footer-enquiry" onClick={() => jump()}>
                 Tell us about your project <ArrowRight size={16} />
               </button>
             </div>
             <div>
-              <h3>Visit us</h3>
+              <h3>Office address</h3>
               <address>
                 1st, RT-3, Sidhharth Vihar
                 <br />
@@ -560,27 +623,48 @@ export default function App() {
             </div>
             <div>
               <h3>Office hours</h3>
-              <p>
-                Monday to Saturday
-                <br />9 am to 9 pm (IST)
-              </p>
+              <p>Monday to Saturday</p>
+              <dl>
+                <dt>India</dt>
+                <dd>9 AM – 9 PM IST</dd>
+                <dt>UK</dt>
+                <dd>10 AM – 7 PM GMT/BST</dd>
+                <dt>US</dt>
+                <dd>9 AM – 5 PM local time</dd>
+              </dl>
               <p>Closed on Sundays</p>
             </div>
             <div>
               <h3>Contact us</h3>
               <address>
-                {settings.VITE_EMAIL && <p>{settings.VITE_EMAIL}</p>}
+                {settings.VITE_EMAIL && (
+                  <p>
+                    <a href={"mailto:" + settings.VITE_EMAIL}>
+                      {settings.VITE_EMAIL}
+                    </a>
+                  </p>
+                )}
                 <dl>
                   {settings.VITE_PHONE && (
                     <>
                       <dt>India</dt>
-                      <dd>{settings.VITE_PHONE}</dd>
+                      <dd>
+                        <a
+                          href={"tel:" + settings.VITE_PHONE.replace(/\s/g, "")}
+                        >
+                          {settings.VITE_PHONE}
+                        </a>
+                      </dd>
                     </>
                   )}
                   <dt>UK</dt>
-                  <dd>+44 7503 797440</dd>
+                  <dd>
+                    <a href="tel:+447503797440">+44 7503 797440</a>
+                  </dd>
                   <dt>US</dt>
-                  <dd>+1 (505) 337-0890</dd>
+                  <dd>
+                    <a href="tel:+15053370890">+1 (505) 337-0890</a>
+                  </dd>
                 </dl>
               </address>
             </div>
@@ -622,8 +706,12 @@ export default function App() {
         )}
       </dialog>
       {consent.panel}
-      {!hide && !menu && !consent.panel && (
-        <div className="sticky" role="group" aria-label="Quick contact">
+      {!menu && !consent.panel && (
+        <div
+          className={quoteVisible ? "sticky quote-visible" : "sticky"}
+          role="group"
+          aria-label="Quick contact"
+        >
           <button className="btn" onClick={() => jump()}>
             {free ? "Get a free quote" : "Get a quote"}
             <ArrowRight size={18} aria-hidden="true" />
@@ -634,9 +722,10 @@ export default function App() {
               onClick={() => track("phone_click")}
               aria-label={"Call us at " + settings.VITE_PHONE}
             >
-              <Phone size={17} aria-hidden="true" /> Call us
+              <Phone size={17} aria-hidden="true" /> <span>Call us</span>
             </a>
           )}
+          {whatsapp}
         </div>
       )}
     </div>

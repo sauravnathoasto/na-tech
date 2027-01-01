@@ -88,16 +88,16 @@ export const portfolio = [
     action: "Shop all products",
   },
   {
-    image: "tower",
+    image: "bridge",
     industry: "Engineering",
-    category: "Engineering company",
-    title: "Office buildings",
-    navigation: "Services　 Projects　 Contact",
+    category: "Civil engineering studio",
+    title: "River crossings",
+    navigation: "Bridges　 Studio　 Contact",
     description:
-      "Keel Works designs the structures that support office buildings. The homepage shows the kind of buildings the team works on.",
+      "Keel Works designs bridges for walkers, cyclists and drivers. Its website takes visitors from the first survey of a riverbank to opening day.",
     nextStep:
-      "Property developers can look through past projects, then contact the engineers about a new building.",
-    action: "View our projects",
+      "Councils and developers can explore similar crossings, see how the engineers tackled each site and share plans for a new route.",
+    action: "Explore our bridges",
   },
 ];
 export const process = [

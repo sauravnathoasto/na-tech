@@ -1,6 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import {
   ShieldCheck,
+  Store,
+  Building2,
+  ShoppingCart,
+  Braces,
+  Wrench,
+  MousePointerClick,
+  Gauge,
+  CalendarClock,
+  Images,
   Layers,
   PenTool,
   Type,
@@ -10,8 +19,6 @@ import {
   Smartphone,
   ArrowRight,
   Monitor,
-  Pause,
-  Play,
   Globe,
   PanelsTopLeft,
   ArrowUpRight,
@@ -60,17 +67,31 @@ export function Network() {
           <Icon />
         </div>
       ))}
-      <div className="palette">
-        <i />
-        <i />
-        <i />
-      </div>
     </div>
   );
 }
 const icons = [PanelsTopLeft, Globe, ShoppingBag, Layers, Code2, ShieldCheck];
-export function Art({ i }: { i: number }) {
-  const Icon = icons[i % 6];
+const problemIcons = [
+  PanelsTopLeft,
+  MousePointerClick,
+  Smartphone,
+  Gauge,
+  CalendarClock,
+  Images,
+];
+const artIcons = {
+  default: icons,
+  problem: problemIcons,
+  service: [Store, Building2, ShoppingCart, PenTool, Braces, Wrench],
+};
+export function Art({
+  i,
+  variant = "default",
+}: {
+  i: number;
+  variant?: keyof typeof artIcons;
+}) {
+  const Icon = artIcons[variant][i % icons.length];
   return (
     <div aria-hidden="true" className={"art shape" + (i % 6)}>
       <div className="paper">
@@ -154,148 +175,143 @@ function ComparisonSlider({ mobile }: { mobile: boolean }) {
     };
   }, [playing]);
   return (
-    <>
-      <div className={"device compare " + (mobile ? "mobile" : "")}>
-        <Preview index={0} />
-        <Preview index={0} old />
-        <div className="handle">
-          <b>↔</b>
-        </div>
-        <input
-          ref={slider}
-          type="range"
-          aria-label="Percentage of original design shown"
-          min="0"
-          max="100"
-          defaultValue={44}
-          onFocus={() => setPlaying(false)}
-          onPointerDown={() => setPlaying(false)}
-          onChange={(event) => {
-            setPlaying(false);
-            event.currentTarget.parentElement!.style.setProperty(
-              "--pos",
-              event.currentTarget.value + "%",
-            );
-          }}
-        />
+    <div className={"device compare " + (mobile ? "mobile" : "")}>
+      <Preview index={0} />
+      <Preview index={0} old />
+      <div className="handle">
+        <b>↔</b>
       </div>
-      <button
-        type="button"
-        className="link comparison-toggle"
-        onClick={() => setPlaying(!playing)}
-      >
-        {playing ? <Pause size={16} /> : <Play size={16} />}
-        {playing ? "Pause comparison" : "Play comparison"}
-      </button>
-    </>
+      <input
+        ref={slider}
+        type="range"
+        aria-label="Percentage of original design shown"
+        min="0"
+        max="100"
+        defaultValue={44}
+        onFocus={() => setPlaying(false)}
+        onPointerDown={() => setPlaying(false)}
+        onChange={(event) => {
+          setPlaying(false);
+          event.currentTarget.parentElement!.style.setProperty(
+            "--pos",
+            event.currentTarget.value + "%",
+          );
+        }}
+      />
+    </div>
   );
 }
-export function Showcase({ ask }: { ask: Ask }) {
-  const [index, select] = useState(0),
-    [mobile, device] = useState(false),
-    [compare, mode] = useState(false);
+function usePreviewMode() {
+  const [mobile, device] = useState(false);
   useEffect(() => {
     // Keep manual choices until the layout switches between one and two columns.
     const narrow = window.matchMedia("(max-width: 760px)");
     const syncDevices = () => {
       device(narrow.matches);
-      mode(narrow.matches);
     };
     syncDevices();
     narrow.addEventListener("change", syncDevices);
     return () => narrow.removeEventListener("change", syncDevices);
   }, []);
-  const { category, description, nextStep } = portfolio[index];
-  function devices(state: boolean, set: (v: boolean) => void) {
-    return (
-      <div className="switch">
-        {[Monitor, Smartphone].map((Icon, i) => (
-          <button
-            type="button"
-            key={i}
-            aria-label={i ? "Mobile preview" : "Desktop preview"}
-            aria-pressed={state === !!i}
-            onClick={() => set(!!i)}
-          >
-            <Icon size={19} />
-          </button>
-        ))}
-      </div>
-    );
-  }
+  return [mobile, device] as const;
+}
+function devices(state: boolean, set: (v: boolean) => void) {
   return (
-    <>
-      <section id="work" className="band dark">
-        <div className="wrap">
-          <div className="heading">
-            <span className="pill">Website examples</span>
-            <h2>See what we can build for you.</h2>
-            <p>
-              Choose an industry to see a sample homepage. The preview fits your
-              screen. Use the icons to switch views.
-            </p>
+    <div className="switch">
+      {[Monitor, Smartphone].map((Icon, i) => (
+        <button
+          type="button"
+          key={i}
+          aria-label={i ? "Mobile preview" : "Desktop preview"}
+          aria-pressed={state === !!i}
+          onClick={() => set(!!i)}
+        >
+          <Icon size={19} />
+        </button>
+      ))}
+    </div>
+  );
+}
+export function Showcase({ ask }: { ask: Ask }) {
+  const [index, select] = useState(0);
+  const [mobile, device] = usePreviewMode();
+  const { category, description, nextStep } = portfolio[index];
+  return (
+    <section id="work" className="band dark">
+      <div className="wrap">
+        <div className="heading">
+          <span className="pill">Website examples</span>
+          <h2>See what we can build for you.</h2>
+          <p>
+            Choose an industry to see a sample homepage. The preview fits your
+            screen. Use the icons to switch views.
+          </p>
+        </div>
+        <div className="tabs">
+          {projects.map((name, i) => (
+            <button
+              key={name}
+              aria-pressed={index === i}
+              onClick={() => {
+                select(i);
+                track("portfolio_view", i + 1);
+              }}
+            >
+              {portfolio[i].industry}
+            </button>
+          ))}
+          {devices(mobile, device)}
+        </div>
+        <div className="showcase" key={index}>
+          <div className={"device " + (mobile ? "mobile" : "")}>
+            <Preview index={index} />
           </div>
-          <div className="tabs">
-            {projects.map((name, i) => (
-              <button
-                key={name}
-                aria-pressed={index === i}
-                onClick={() => {
-                  select(i);
-                  track("portfolio_view", i + 1);
-                }}
-              >
-                {portfolio[i].industry}
-              </button>
-            ))}
-            {devices(mobile, device)}
-          </div>
-          <div className="showcase" key={index}>
-            <div className={"device " + (mobile ? "mobile" : "")}>
-              <Preview index={index} />
-            </div>
-            <div className="brief">
-              <small>{category}</small>
-              <h3>{projects[index]}</h3>
-              <p>{description}</p>
-              <p>{nextStep}</p>
-              <button
-                className="link"
-                onClick={() => {
-                  track("portfolio_cta_click", index + 1);
-                  ask({
-                    need: index === 1 ? needs[3] : needs[0],
-                    type: types[[0, 2, 1][index]],
-                    project: projects[index],
-                  });
-                }}
-              >
-                Request a similar website <ArrowRight />
-              </button>
-            </div>
+          <div className="brief">
+            <small>{category}</small>
+            <h3>{projects[index]}</h3>
+            <p>{description}</p>
+            <p>{nextStep}</p>
+            <button
+              className="link"
+              onClick={() => {
+                track("portfolio_cta_click", index + 1);
+                ask({
+                  need: index === 1 ? needs[3] : needs[0],
+                  type: types[[0, 2, 1][index]],
+                  project: projects[index],
+                });
+              }}
+            >
+              Request a similar website <ArrowRight />
+            </button>
           </div>
         </div>
-      </section>
-      <section className="band ice">
-        <div className="wrap">
-          <div className="heading">
-            <span className="pill">Before and after</span>
-            <h2>See how the homepage changes.</h2>
-            <p>
-              The original homepage is on the left. The new design on the right
-              shows a full room and invites visitors to explore more projects.
-              Drag the divider to compare them.
-            </p>
-          </div>
-          <div className="comparetools">
-            Before {devices(compare, mode)} After
-          </div>
-          <ComparisonSlider mobile={compare} />
-          <button className="btn" onClick={() => ask({ need: needs[1] })}>
-            Transform my website <ArrowRight />
-          </button>
+      </div>
+    </section>
+  );
+}
+export function Comparison({ ask }: { ask: Ask }) {
+  const [compare, mode] = usePreviewMode();
+  return (
+    <section className="band ice">
+      <div className="wrap">
+        <div className="heading">
+          <span className="pill">Before and after</span>
+          <h2>See how the homepage changes.</h2>
+          <p>
+            The original homepage is on the left. The new design on the right
+            shows a full room and invites visitors to explore more projects.
+            Drag the divider to compare them.
+          </p>
         </div>
-      </section>
-    </>
+        <div className="comparetools">
+          Before {devices(compare, mode)} After
+        </div>
+        <ComparisonSlider mobile={compare} />
+        <button className="btn" onClick={() => ask({ need: needs[1] })}>
+          Transform my website <ArrowRight />
+        </button>
+      </div>
+    </section>
   );
 }

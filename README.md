@@ -40,7 +40,7 @@ The private MariaDB table enquiries holds id, received (UTC), category, payload 
 
 Configure CRM_URL as a trusted HTTPS endpoint and CRM_TOKEN as a server-only bearer token. Every 30 seconds the server tries pending records in batches of 20. It sends JSON with the form fields, received and category plus an Idempotency-Key header. A 2xx response marks a record synced. The CRM should deduplicate by ID, respect the marketing flag and monitor failed deliveries. No external CRM is contacted by default.
 
-High priority classification is off until approved. Set PRIORITY_TIMELINES to exact timeline choices separated by a vertical bar. Callback requests have priority, exploratory projects are early-stage and the remainder are standard. Every valid enquiry is retained. GBP ranges are planning inputs. Contact time is a requested UK-local preference, with no appointment guarantee.
+High priority classification is off until approved. Set PRIORITY_TIMELINES to exact timeline choices separated by a vertical bar. Callbacks are classified separately. Other enquiries are standard unless their timeline matches Right now, In a week, Within a month or More than 1 month in PRIORITY_TIMELINES. Every valid enquiry is retained. GBP ranges are planning inputs. Contact time is a requested UK-local preference, with no appointment guarantee.
 
 ## Campaigns and consent
 
@@ -52,7 +52,7 @@ Use form_submitted for the main conversion. callback_requested and consultation_
 
 ## Content and assets
 
-The original supplied logo is public/na-tech.png. The displayed WebP uses the same artwork. Three original concept layouts use Unsplash photographs of [an interior](https://images.unsplash.com/photo-1600210492486-724fe5c67fb0), [a product](https://images.unsplash.com/photo-1608248543803-ba4f8c70ae0b) and [architecture](https://images.unsplash.com/photo-1486406146926-c627a92ad1ab). These are illustrative briefs. The comparison is also illustrative.
+The original supplied logo is public/na-tech.png. The displayed WebP uses the same artwork. The concept layouts use Unsplash photographs of [an interior](https://images.unsplash.com/photo-1600210492486-724fe5c67fb0) and [a product](https://images.unsplash.com/photo-1608248543803-ba4f8c70ae0b). The Keel Works concept uses an AI-generated bridge image. These are illustrative briefs. The comparison is also illustrative.
 
 The footer uses contact details from the NathoAsto homepage and contact page. Privacy and cookie settings open locally. Free quotes were confirmed. Confirm the legal entity, applicable privacy wording, terms URL, WhatsApp number and any desired campaign-specific contact hours before adding them. Add approved client proof only with permission. The reviews array is empty by default.
 
@@ -64,6 +64,6 @@ npm run build
 npx playwright test
 ```
 
-Browser tests use installed Chrome by default. Set BROWSER_CHANNEL=msedge for Edge. Tests default to in-memory SQLite with CRM disabled. To exercise MariaDB in a transaction that rolls back on disconnect, run node --env-file=.env --test tests/enquiry.test.mjs with TEST_MARIADB=1 set in the shell. The checks cover twelve widths from 320 to 1920 px, mobile navigation, campaign headlines, the slider, portfolio preselection, editing, optional technology, callback, validation, failed delivery and retry, and declining tracking. Server tests cover validation, international numbers, duplicate requests and throttling.
+Browser tests use installed Chrome by default. Set BROWSER_CHANNEL=msedge for Edge. Tests default to in-memory SQLite with CRM disabled. To exercise MariaDB in a transaction that rolls back on disconnect, run node --env-file=.env --test tests/enquiry.test.mjs with TEST_MARIADB=1 set in the shell. The checks cover twelve widths from 320 to 1920 px, mobile navigation, campaign headlines, the slider, portfolio preselection, editing, platform recommendations, maintenance plans, callback, validation, failed delivery and retry, and declining tracking. Server tests cover validation, international numbers, duplicate requests and throttling.
 
 A local mobile Lighthouse run against the compressed release scored 99 performance, 100 accessibility, 100 best practices and 100 SEO. LCP was 1.8 s, CLS 0 and total blocking time 10 ms. These are lab measurements without third-party campaign tags. Field INP requires actual visits. Safari, Firefox, physical phones, embedded social browsers and live vendor delivery still need verification. The 15.5 s clip was sampled throughout. A scripted browser recording was resampled to 930 time points for a structural comparison with the cropped reference. Copy, logo, interactive content, section lengths and timing differ.

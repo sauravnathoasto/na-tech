@@ -19,40 +19,37 @@ test.beforeEach(async ({ page }) => {
   await page.goto("/?utm_source=test&offer=b2b");
   await expect(page.locator("h1")).toContainText("business visits");
 });
-test("both carousels advance, wrap and pause independently", async ({
+test("Website Check rotates without controls and Process pauses independently", async ({
   page,
 }) => {
   const cards = page.locator("#problems");
   await expect(
     page.locator(".lucide-mouse-pointer-2, .lucide-sparkles, .lucide-star"),
   ).toHaveCount(0);
-  test.setTimeout(60000);
+  await page.clock.install();
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.reload();
-  await expect(cards.locator(".actions span")).toHaveText("1 / 3");
-  await expect(cards.getByLabel("Pause carousel")).toBeVisible();
+  const current = cards.locator('.four[aria-hidden="false"] h3').first();
   const steps = page.locator("#process");
+  await expect(cards.getByRole("button")).toHaveCount(0);
+  await expect(cards.locator(".pill")).toHaveText("Website check");
+  await expect(cards.locator(".actions")).toHaveCount(0);
+  await expect(current).toHaveText("Your site looks dated");
+  await page.clock.fastForward(2400);
+  await expect(current).toHaveText("Your site looks dated");
+  await page.clock.fastForward(650);
+  await expect(current).toHaveText("Mobile feels awkward");
   await steps.locator(".timeline button").last().click();
-  await expect(steps.locator("small")).toHaveText("Step 6 / 6");
-  for (const group of [2, 3, 1]) {
-    await expect(cards.locator(".actions span")).toHaveText(group + " / 3", {
-      timeout: 10000,
-    });
-    if (group === 2) {
-      await expect(steps.locator("small")).toHaveText("Step 1 / 6", {
-        timeout: 9000,
-      });
-      await steps.getByLabel("Pause process carousel").click();
-      await steps.getByText("Next step").click();
-    }
-    await expect(steps.locator("small")).toHaveText("Step 2 / 6");
-  }
-  await cards.getByLabel("Pause carousel").click();
-  await cards.getByLabel("Previous problems").click();
-  await expect(cards.getByLabel("Play carousel")).toBeVisible();
-  await expect(cards.locator(".actions span")).toHaveText("3 / 3");
-  await cards.getByLabel("Next problems").click();
-  await expect(cards.locator(".actions span")).toHaveText("1 / 3");
+  await page.clock.fastForward(3000);
+  await expect(current).toHaveText("Updates take too long");
+  await expect(steps.locator("small")).toHaveText("Step 1 / 6");
+  await page.clock.fastForward(3000);
+  await expect(current).toHaveText("Your site looks dated");
+  await expect(steps.locator("small")).toHaveText("Step 2 / 6");
+  await steps.getByLabel("Pause process carousel").click();
+  await steps.getByText("Next step").click();
+  await page.clock.fastForward(6100);
+  await expect(steps.locator("small")).toHaveText("Step 3 / 6");
 });
 test("comparison sweeps back and forth and supports manual control", async ({
   page,
@@ -63,20 +60,16 @@ test("comparison sweeps back and forth and supports manual control", async ({
   const position = async () => Number(await slider.inputValue());
   await slider.scrollIntoViewIfNeeded();
   await expect(
-    page.getByRole("button", { name: "Play comparison" }),
-  ).toBeVisible();
+    page.getByRole("button", { name: /^(Play|Pause) comparison$/ }),
+  ).toHaveCount(0);
   await expect(slider).toHaveValue("44");
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await expect.poll(position, { timeout: 8000 }).toBeGreaterThan(75);
   await expect.poll(position, { timeout: 8000 }).toBeLessThan(65);
   await slider.press("Home");
   await expect(slider).toHaveValue("0");
-  await page.getByRole("button", { name: "Play comparison" }).click();
-  await expect.poll(position).toBeGreaterThan(5);
-  await page.getByRole("button", { name: "Pause comparison" }).click();
-  await expect(
-    page.getByRole("button", { name: "Play comparison" }),
-  ).toBeVisible();
+  await slider.press("ArrowRight");
+  await expect(slider).toHaveValue("1");
 });
 test("previews follow browser width and preserve manual choices", async ({
   page,
@@ -107,11 +100,31 @@ test("previews follow browser width and preserve manual choices", async ({
     portfolio.getByRole("button", { name: "Beauty" }),
   ).toHaveAttribute("aria-pressed", "true");
 });
+test("navbar effects run on activation only", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  const services = page.locator('nav a[href="#services"]');
+  const quote = page.locator("header .btn");
+  await services.hover();
+  await expect(services).not.toHaveAttribute("aria-current");
+  const underline = () =>
+    services.evaluate((link) => getComputedStyle(link, "::after").transform);
+  expect(await underline()).toBe("matrix(0, 0, 0, 1, 0, 0)");
+  await quote.hover();
+  await expect(quote).toHaveCSS("transform", "none");
+  await services.click();
+  await expect(services).toHaveAttribute("aria-current", "location");
+  await expect.poll(underline).toBe("matrix(1, 0, 0, 1, 0, 0)");
+  await page.locator("#services").scrollIntoViewIfNeeded();
+  await page.locator("#process").scrollIntoViewIfNeeded();
+  await expect(services).toHaveAttribute("aria-current", "location");
+  await page.locator('nav a[href="#why"]').press("Enter");
+  await expect(page).toHaveURL(/#why$/);
+});
 test("original navigation links work on desktop and mobile", async ({
   page,
 }) => {
   const nav = page.getByRole("navigation", { name: "Main" });
-  const labels = ["Our work", "Services", "Why us", "Process"];
+  const labels = ["Our work", "Services", "Why us", "Process", "Contact"];
   await page.setViewportSize({ width: 768, height: 800 });
   await expect(nav.getByRole("link")).toHaveText(labels);
   await nav.getByText("Services").click();
@@ -126,8 +139,72 @@ test("original navigation links work on desktop and mobile", async ({
   await page.keyboard.press("Escape");
   await expect(nav).toBeHidden();
   await expect(page.locator(".menu")).toBeFocused();
+  await page.locator(".menu").click();
+  await nav.getByText("Contact").click();
+  await expect(nav).toBeHidden();
+  await expect(page.locator("#quote")).toBeInViewport();
+  await page.locator("header .brand").click();
+  await page.locator("header .btn").click();
+  await expect(page.locator("#quote form")).toBeInViewport();
+});
+test("industry options stay aligned and support custom entries", async ({
+  page,
+}) => {
+  await page.locator("header .btn").click();
+  const field = page.locator("#industry");
+  const toggle = page.getByLabel("Toggle industry options");
+  const list = page.locator("#industries");
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 800 });
+    await field.click();
+    await expect(list.getByRole("option")).toHaveCount(16);
+    await field.click();
+    await expect(list).toBeHidden();
+    await toggle.click();
+    await expect(list).toBeVisible();
+    await expect(list.getByRole("option")).toHaveCount(16);
+    expect(
+      await list.evaluate((el) => el.scrollHeight <= el.clientHeight),
+    ).toBe(true);
+    await expect(page.locator(".survey .actions")).toBeInViewport({ ratio: 1 });
+    const [box, menu] = await page
+      .locator("#industry, #industries")
+      .evaluateAll((elements) =>
+        elements.map((element) => element.getBoundingClientRect().toJSON()),
+      );
+    expect(menu.x).toBe(box.x);
+    expect(menu.width).toBe(box.width);
+    expect(menu.y).toBeGreaterThanOrEqual(box.y + box.height);
+    await toggle.click();
+    await expect(list).toBeHidden();
+  }
+  await field.fill("tech");
+  await field.press("ArrowDown");
+  await field.press("Enter");
+  await expect(field).toHaveValue("Technology");
+  await field.fill("Airlines");
+  await field.press("Escape");
+  await expect(field).toHaveValue("Airlines");
+});
+test("WhatsApp stays reachable across the enquiry section", async ({ page }) => {
+  const chat = page.getByRole("link", { name: "Chat with us on WhatsApp" });
+  for (const width of [1366, 1001, 850, 390, 320]) {
+    await page.setViewportSize({ width, height: 720 });
+    for (const selector of [".hero", "#quote form", "footer"]) {
+      await page.locator(selector).evaluate((el) => el.scrollIntoView());
+      await expect(chat).toHaveCount(1);
+      await expect(chat).toHaveAttribute("href", /^https:\/\/wa\.me\/\d+$/);
+      await chat.click({ trial: true });
+      if (selector === "#quote form") {
+        await expect(page.locator("#quote .actions .btn")).toBeInViewport();
+        await page.locator("#quote .actions .btn").click({ trial: true });
+      }
+    }
+  }
 });
 test("responsive layout, portfolio, slider and editing", async ({ page }) => {
+  await expect(page.locator("#work + #services article")).toHaveCount(6);
+  await expect(page.locator("#services + section .compare")).toHaveCount(1);
   for (const width of [
     1920, 1600, 1440, 1366, 1280, 1024, 768, 430, 390, 375, 360, 320,
   ]) {
@@ -147,18 +224,33 @@ test("responsive layout, portfolio, slider and editing", async ({ page }) => {
   const next = () => click("Continue");
   await click("Startup");
   await next();
+  await click("Currently offline");
   await next();
   await next();
+  await next();
+  await expect(page.locator("#quote [role=alert]")).toContainText("platform");
   await click("Custom code");
-  await click("Skip technology questions");
   await next();
+  await expect(page.locator("#quote [role=alert]")).toContainText("technology");
+  await click("Recommend a technology");
+  await next();
+  await next();
+  await expect(page.locator("#skip-message")).toContainText(
+    "without website features",
+  );
+  await click("Add details");
+  await expect(page.locator("#quote textarea")).toBeVisible();
+  await next();
+  await click("Skip for now");
   await click("I’m flexible");
-  await click("Within 1 month");
+  await click("Within a month");
   await next();
   await page.fill("[name=name]", "Alex Example");
   await page.fill("[name=email]", "alex@example.org");
+  await page.fill("[name=phone]", "4155552671");
   await click("Email");
   await click("Review answers");
+  await expect(page.locator(".survey")).toContainText("I’m flexible");
   await click("Edit Business");
   await click("Small business");
   await next();
@@ -174,7 +266,15 @@ test("callback bypasses technical steps and retries failed delivery", async ({
     page.getByRole("button", { name, exact: true }).first().click();
   await click("Request a call");
   await click("Charity or non-profit");
-  for (let i = 0; i < 3; i++) await click("Continue");
+  await click("Continue");
+  await click("Currently offline");
+  await click("Continue");
+  await click("Continue");
+  await click("Continue");
+  await expect(page.locator("#quote [role=alert]")).toHaveCount(2);
+  await click("Under £500");
+  await click("Right now");
+  await click("Continue");
   await page.fill("input[name=name]", "Alex Example");
   await page.fill("input[name=email]", "alex@example.org");
   await click("Review answers");
@@ -242,7 +342,7 @@ test("FAQ uses available browser generation with matching context", async ({
     "We agree milestones with you.",
   );
 });
-test("consent and optional site URL", async ({ page }) => {
+test("consent and required redesign URL", async ({ page }) => {
   await page.getByRole("button", { name: "Cookie preferences" }).click();
   await page.getByText("Reject optional").click();
   expect(
@@ -254,11 +354,250 @@ test("consent and optional site URL", async ({ page }) => {
   await page.getByRole("button", { name: "Startup", exact: true }).click();
   const next = () => page.locator("#quote form button[type=submit]").click();
   await next();
-  await page.getByRole("button", { name: "Yes", exact: true }).click();
+  await expect(page.locator("#quote")).not.toContainText("Do you currently");
+  await page.getByRole("button", { name: "Appearance", exact: true }).click();
   await page.fill("input[name=url]", "invalid");
   await next();
   await expect(page.locator("[role=alert]")).toBeVisible();
   await page.fill("input[name=url]", "");
   await next();
+  await expect(page.locator("#quote [role=alert]")).toContainText("address");
+  await page.fill("input[name=url]", "https://example.org");
+  await next();
   await expect(page.locator("legend").first()).toContainText("What kind");
+});
+test("maintenance combines with services, validates and saves the right answers", async ({
+  page,
+}) => {
+  test.setTimeout(60000);
+  const form = page.locator("#quote form");
+  const button = (name) => form.getByRole("button", { name, exact: true });
+  const choose = (name) => button(name).click();
+  const next = () => choose("Continue");
+  const link = form.locator("[name=url]");
+  const errors = form.getByRole("alert");
+  await page.locator("header .btn").click();
+  await next();
+  await expect(errors).toHaveCount(1);
+  await choose("Startup");
+  await next();
+  await next();
+  await expect(errors).toHaveCount(1);
+  await choose("Website maintenance");
+  await expect(link).toBeVisible();
+  await expect(button("Complete revamp")).toHaveCount(0);
+  await next();
+  await expect(errors).toHaveCount(2);
+  await choose("Monthly");
+  await choose("A new website");
+  await expect(link).toHaveCount(0);
+  await expect(button("Currently offline")).toHaveCount(0);
+  await expect(button("Complete revamp")).toHaveCount(0);
+  await expect(button("Website maintenance")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await choose("Website maintenance");
+  await expect(button("Yes I have")).toHaveCount(0);
+  await choose("Custom functionality");
+  await expect(button("No")).toHaveCount(0);
+  await choose("Yes I have");
+  await expect(link).toBeVisible();
+  await choose("Currently offline");
+  await expect(link).toHaveCount(0);
+  await choose("A new website");
+  await choose("Redesign my website");
+  await choose("Website maintenance");
+  await choose("Yearly");
+  await expect(button("Complete revamp")).toBeVisible();
+  await choose("Improve my website");
+  await expect(button("Yes I have")).toHaveCount(0);
+  await link.fill("https://example.org");
+  await next();
+  await expect(errors).toContainText("improvement");
+  await choose("Mobile experience");
+  await next();
+  await next();
+  await expect(errors).toHaveCount(1);
+  await form.locator(".options button").first().click();
+  await next();
+  await choose("Recommend a platform");
+  await next();
+  await next();
+  await expect(form.getByRole("alert")).toContainText(
+    "reference websites or website features",
+  );
+  await choose("Skip for now");
+  await choose("£500 – £2,000");
+  await next();
+  await expect(errors).toContainText("start time");
+  await choose("In a week");
+  await next();
+  await expect(form.locator("[name=websiteFax]")).toBeHidden();
+  await form.locator("[name=name]").fill("Alex Example");
+  await form.locator("[name=email]").fill("alex@example.org");
+  await choose("Email");
+  await choose("Review answers");
+  await expect(errors).toContainText("valid UK");
+  const phone = form.locator("[name=phone]");
+  await phone.fill("4");
+  const box = await phone.boundingBox();
+  await phone.pressSequentially("155552671");
+  await expect(phone).toHaveValue("4155552671");
+  expect(await phone.boundingBox()).toEqual(box);
+  await choose("Review answers");
+  await expect(form).toContainText("Website maintenance (Yearly)");
+  const request = page.waitForRequest("**/api/enquiries");
+  await form.locator("[type=submit]").click();
+  expect((await request).postDataJSON()).toMatchObject({
+    need: "Improve my website",
+    maintenance: "Yearly",
+    current: "",
+    changes: ["Mobile experience"],
+    url: "https://example.org",
+    phone: "4155552671",
+    budget: "£500 – £2,000",
+    timeline: "In a week",
+  });
+  await expect(form.getByRole("status")).toContainText("Thank you");
+});
+test("new websites never ask for an existing link, even after switching services", async ({
+  page,
+}) => {
+  const form = page.locator("#quote form");
+  const click = (name) =>
+    form.getByRole("button", { name, exact: true }).click();
+  await page.locator("header .btn").click();
+  await click("Startup");
+  await click("Continue");
+  await click("A new website");
+  await expect(form).not.toContainText("Do you currently have a website?");
+  await expect(form.locator("[name=url]")).toHaveCount(0);
+  await click("Continue");
+  await expect(form.locator("h3")).toHaveText("Website type");
+  await click("Back");
+  await click("Improve my website");
+  await form.locator("[name=url]").fill("invalid");
+  await click("Appearance");
+  await click("Continue");
+  await expect(form.getByRole("alert")).toBeVisible();
+  await click("A new website");
+  await expect(form.getByRole("alert")).toHaveCount(0);
+  await expect(form.locator("[name=url]")).toHaveCount(0);
+  await click("Website maintenance");
+  await click("Yearly");
+  await expect(form.locator("[name=url]")).toHaveCount(0);
+  await click("Continue");
+  await expect(form.locator("h3")).toHaveText("Website type");
+  await click("Back");
+  await click("Redesign my website");
+  await expect(form.locator("[name=url]")).toHaveValue("");
+  await expect(
+    form.getByRole("button", { name: "Appearance" }),
+  ).toHaveAttribute("aria-pressed", "false");
+});
+
+test("enquiry fits the viewport from business through confirmation", async ({
+  page,
+}) => {
+  test.setTimeout(120000);
+  const form = page.locator("#quote form");
+  const click = (name) =>
+    form.getByRole("button", { name, exact: true }).click();
+  const check = async () => {
+    for (const [width, height] of [
+      [1280, 720],
+      [930, 575],
+      [844, 390],
+      [320, 568],
+      [390, 844],
+    ]) {
+      await page.setViewportSize({ width, height });
+      await expect
+        .poll(
+          () =>
+            form.evaluate((el) => {
+              const rect = el.getBoundingClientRect();
+              const header = document
+                .querySelector("header")
+                .getBoundingClientRect();
+              const actions = el
+                .querySelector(".actions")
+                ?.getBoundingClientRect();
+              return (
+                (rect.top >= header.bottom - 1 &&
+                  rect.bottom <= innerHeight + 1 &&
+                  rect.left >= 0 &&
+                  rect.right <= innerWidth &&
+                  (!actions || actions.bottom <= rect.bottom + 1) &&
+                  el.scrollWidth <= el.clientWidth + 1 &&
+                  [...el.querySelectorAll(".stage")].every(
+                    (n) => n.scrollWidth <= n.clientWidth + 1,
+                  )) || [
+                  el.querySelector("h3")?.textContent,
+                  document.activeElement.tagName,
+                  rect.toJSON(),
+                  actions?.bottom,
+                  el.scrollWidth,
+                  el.querySelector(".stage")?.scrollWidth,
+                ]
+              );
+            }),
+          { message: "Form bounds at " + width + "x" + height },
+        )
+        .toBe(true);
+    }
+  };
+  await page.locator("header .btn").click();
+  await click("Startup");
+  await check();
+  await click("Continue");
+  await click("Redesign my website");
+  await click("Website maintenance");
+  await click("Continue");
+  await expect(form.getByRole("alert")).toHaveCount(3);
+  await check();
+  await click("Monthly");
+  await form.locator("[name=url]").fill("https://example.org");
+  await click("Appearance");
+  await click("Continue");
+  await check();
+  await form.locator(".options button").first().click();
+  await click("Continue");
+  await click("Custom code");
+  await check();
+  await click("Recommend a technology");
+  await click("Continue");
+  await click("Add another reference");
+  await check();
+  await click("Continue");
+  await expect(form.locator("#skip-message")).toBeVisible();
+  await check();
+  await click("Skip for now");
+  await check();
+  await click("In a week");
+  await click("£5,000 – £10,000+");
+  const budgetStage = form.locator(".budget-stage");
+  for (const [width, height] of [
+    [320, 568],
+    [375, 667],
+    [390, 844],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await expect
+      .poll(() => budgetStage.evaluate((el) => el.scrollHeight - el.clientHeight))
+      .toBeLessThanOrEqual(1);
+  }
+  await click("Continue");
+  await check();
+  await form.locator("[name=name]").fill("Alex Example");
+  await form.locator("[name=email]").fill("alex@example.org");
+  await form.locator("[name=phone]").fill("4155552671");
+  await click("Email");
+  await click("Review answers");
+  await expect(form).toContainText("£5,000 – £10,000+");
+  await check();
+  await form.locator("[type=submit]").click();
+  await expect(form.getByRole("status")).toContainText("Thank you");
+  await check();
 });

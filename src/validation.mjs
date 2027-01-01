@@ -13,7 +13,8 @@ import {
   timings,
   methods,
   times,
-  existing,
+  maintenancePlans,
+  websiteFlow,
   callback,
   current,
   projects,
@@ -55,14 +56,15 @@ export const attribution = z.strictObject(
 export const schema = z
   .strictObject({
     id: z.uuid(),
-    business: z.enum(business),
+    business: optional(business),
     other: short,
     industry: short,
-    need: z.enum(needs),
+    need: optional(needs),
     current: optional(current),
+    maintenance: optional(maintenancePlans).optional(),
     url: link,
     changes: z.array(z.enum(changes)).max(changes.length),
-    type: z.enum(types),
+    type: optional(types),
     platform: optional(platforms),
     tech: optional(tech),
     references: z.array(link).max(3),
@@ -74,8 +76,8 @@ export const schema = z
     name: short.min(2),
     company: short,
     email: z.email().max(254),
-    phone: z.string().max(32),
-    method: z.enum(methods),
+    phone: z.string().trim().max(32),
+    method: optional(methods),
     time: optional(times),
     marketing: z.boolean(),
     attribution,
@@ -84,20 +86,41 @@ export const schema = z
   .superRefine((d, ctx) => {
     const require = (key, message) =>
       ctx.addIssue({ code: "custom", path: [key], message });
+    for (const field of ["business", "need", "type", "method"])
+      if (!d[field]) require(field, "Choose an option.");
     if (d.business === "Other" && !d.other)
       require("other", "Enter your business type.");
-    if (existing(d.need) && !d.current)
-      require("current", "Choose your website status.");
+
+    const flow = websiteFlow(d.need, d.maintenance, d.current);
+    if (!flow.askStatus && d.current)
+      require("current", "Website status is not needed for this service.");
+    if (flow.requireLink && !d.url)
+      require("url", "Enter your website address.");
+    if (!flow.showLink && d.url)
+      require("url", "A website address does not apply to this selection.");
+    if (flow.support && !d.maintenance)
+      require("maintenance", "Choose monthly or yearly maintenance.");
+    if (flow.askChanges && !d.changes.length)
+      require("changes", "Choose at least one improvement.");
+    if (!flow.askChanges && d.changes.length)
+      require("changes", "Improvements only apply to redesign or improvement projects.");
+
     if (callback(d.type)) {
       if (d.method !== methods[0])
         require("method", "Choose phone for a callback.");
     } else {
-      if (!d.budget) require("budget", "Choose a budget or ask for guidance.");
-      if (!d.timeline) require("timeline", "Choose a start time.");
+      if (!d.platform)
+        require("platform", "Choose a platform or request a recommendation.");
+      if (d.platform === "Custom code" && !d.tech)
+        require("tech", "Choose a technology or request a recommendation.");
     }
+    if (!d.budget) require("budget", "Choose a budget range or I’m flexible.");
+    if (!d.timeline) require("timeline", "Choose a start time.");
     if (
-      (d.phone || [methods[0], methods[2]].includes(d.method)) &&
-      !isValidPhoneNumber(d.phone, "GB")
+      !d.phone ||
+      !["GB", "US", "IN"].some((country) =>
+        isValidPhoneNumber(d.phone, country),
+      )
     )
-      require("phone", "Enter a valid phone number including the country code.");
+      require("phone", "Enter a valid UK, US or Indian number, or include your country code.");
   });

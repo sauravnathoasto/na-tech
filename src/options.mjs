@@ -70,25 +70,34 @@ export const features = [
   "Other",
 ];
 export const budgets = [
-  "Under £1,000",
-  "£1,000 – £2,499",
+  "Under £500",
+  "£500 – £2,000",
+  "£2,001 – £2,499",
   "£2,500 – £4,999",
-  "£5,000 – £9,999",
-  "£10,000+",
+  "£5,000 – £10,000+",
   "I’m flexible",
-  "I need pricing guidance",
 ];
 export const timings = [
-  "As soon as possible",
-  "Within 2 weeks",
-  "Within 1 month",
-  "Within 1–3 months",
-  "More than 3 months",
-  "Exploring options",
+  "Right now",
+  "In a week",
+  "Within a month",
+  "More than 1 month",
 ];
 export const methods = ["Phone call", "Email", "WhatsApp", "Video meeting"];
-export const times = ["Morning", "Afternoon", "Evening", "Anytime"];
+export const times = ["Morning", "Afternoon", "Evening"];
 export const projects = ["Fallow House", "Dew Form", "Keel Works"];
-export const current = ["Yes", "No", "Currently offline"];
-export const existing = (need) => [needs[1], needs[2], needs[5]].includes(need);
+export const current = ["Yes I have", "Currently offline"];
+export const maintenancePlans = ["Monthly", "Yearly"];
+export const maintenance = needs[5];
+export function websiteFlow(need, plan, status) {
+  const support = need === maintenance || plan !== undefined;
+  const askChanges = [needs[1], needs[2]].includes(need);
+  // Stores, custom work and undecided projects can start with or without a site.
+  const flexible = [needs[3], needs[4], needs[6]].includes(need);
+  const askStatus = flexible && !support;
+  const requireLink =
+    askChanges || need === maintenance || (askStatus && status === current[0]);
+  const showLink = requireLink || (flexible && support);
+  return { support, askStatus, requireLink, showLink, askChanges };
+}
 export const callback = (type) => type === types[6];

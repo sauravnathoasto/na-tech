@@ -69,9 +69,7 @@ export function api(db) {
         ? "Callback requested"
         : priority.includes(d.timeline)
           ? "High priority"
-          : d.timeline === "Exploring options"
-            ? "Early-stage enquiry"
-            : "Standard enquiry";
+          : "Standard enquiry";
       const payload = JSON.stringify(d);
       let created = true;
       try {

@@ -3,6 +3,7 @@ import {
   ArrowLeft,
   ArrowRight,
   Check,
+  ChevronDown,
   Phone,
   Plus,
   X,
@@ -20,7 +21,9 @@ import {
   timings,
   methods,
   times,
-  existing,
+  maintenance,
+  maintenancePlans,
+  websiteFlow,
   callback,
   current,
 } from "./options.mjs";
@@ -46,6 +49,148 @@ const industries =
   "Retail|Healthcare|Construction|Property and real estate|Finance|Technology|Education|Hospitality|Restaurants|Fashion|Jewellery|Manufacturing|Professional services|Automotive|Beauty and wellness|Other".split(
     "|",
   );
+function IndustryField({
+  value,
+  onChange,
+  invalid,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  invalid: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(-1);
+  const list = useRef<HTMLDivElement>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const query = industries.includes(value) ? "" : value.trim().toLowerCase();
+  const options = industries.filter((item) =>
+    item.toLowerCase().includes(query),
+  );
+
+  function close() {
+    setOpen(false);
+    setActive(-1);
+  }
+  function toggleOptions() {
+    if (open) close();
+    else setOpen(true);
+  }
+  function choose(item: string) {
+    onChange(item);
+    close();
+    input.current?.scrollIntoView({ block: "nearest", behavior: "instant" });
+  }
+  useEffect(() => {
+    if (open) {
+      input.current?.closest(".industry-field")?.scrollIntoView({
+        block: "nearest",
+        behavior: "instant",
+      });
+    }
+  }, [open]);
+  useEffect(() => {
+    if (active >= 0)
+      list.current?.children[active]?.scrollIntoView({
+        block: "nearest",
+        behavior: "instant",
+      });
+  }, [active, value]);
+
+  return (
+    <div className="industry-field">
+      <label htmlFor="industry">
+        {text.industry}
+        <small>Optional</small>
+      </label>
+      <div className="industry-input">
+        <input
+          ref={input}
+          id="industry"
+          name="industry"
+          role="combobox"
+          placeholder="Search or type an industry"
+          autoComplete="off"
+          maxLength={100}
+          value={value}
+          aria-invalid={invalid}
+          aria-expanded={open}
+          aria-autocomplete="list"
+          aria-controls={open ? "industries" : undefined}
+          aria-activedescendant={active >= 0 ? "industry-" + active : undefined}
+          onClick={toggleOptions}
+          onBlur={close}
+          onChange={(event) => {
+            onChange(event.target.value);
+            setActive(-1);
+            setOpen(true);
+          }}
+          onKeyDown={(event) => {
+            if (event.nativeEvent.isComposing) return;
+            if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+              event.preventDefault();
+              setOpen(true);
+              if (options.length)
+                setActive(
+                  event.key === "ArrowDown"
+                    ? (active + 1) % options.length
+                    : active <= 0
+                      ? options.length - 1
+                      : active - 1,
+                );
+            } else if (open && event.key === "Escape") {
+              event.preventDefault();
+              close();
+            } else if (open && event.key === "Enter") {
+              event.preventDefault();
+              choose(options[active] ?? value);
+            }
+          }}
+        />
+        <button
+          type="button"
+          tabIndex={-1}
+          aria-label="Toggle industry options"
+          aria-expanded={open}
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={() => {
+            input.current?.focus({ preventScroll: true });
+            toggleOptions();
+          }}
+        >
+          <ChevronDown size={18} aria-hidden="true" />
+        </button>
+      </div>
+      {open && (
+        <div
+          id="industries"
+          role="listbox"
+          aria-label="Industries"
+          ref={list}
+          onMouseDown={(event) => event.preventDefault()}
+        >
+          {options.map((item, index) => (
+            <div
+              key={item}
+              role="option"
+              id={"industry-" + index}
+              aria-selected={item === value}
+              data-active={active === index}
+              onClick={() => choose(item)}
+            >
+              {item}
+              {item === value && <Check size={16} />}
+            </div>
+          ))}
+          {!options.length && (
+            <div role="option" aria-selected="false" onClick={close}>
+              Use “{value}”
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
 const hints = [
   "Show your services and contact details",
   "Reach business buyers",
@@ -61,6 +206,7 @@ const blank = {
   industry: "",
   need: "",
   current: "",
+  maintenance: undefined as string | undefined,
   url: "",
   changes: [] as string[],
   type: "",
@@ -75,17 +221,24 @@ const blank = {
   name: "",
   company: "",
   email: "",
-  phone: "+44 ",
+  phone: "",
   method: "",
   time: "",
   marketing: false,
   websiteFax: "",
 };
 type Answer = typeof blank;
+function clearHiddenRequirements(answer: Answer) {
+  const flow = websiteFlow(answer.need, answer.maintenance, answer.current);
+  if (!flow.askStatus) answer.current = "";
+  if (!flow.showLink) answer.url = "";
+  if (!flow.askChanges) answer.changes = [];
+  return answer;
+}
 type Field = keyof Answer;
 const fields: Field[][] = [
   ["business", "other", "industry"],
-  ["need", "current", "url", "changes"],
+  ["need", "maintenance", "current", "url", "changes"],
   ["type"],
   ["platform", "tech"],
   ["project", "references", "features", "notes"],
@@ -97,6 +250,7 @@ const text: Partial<Record<Field, string>> = {
   other: "Describe your business",
   industry: "Which industry are you in?",
   need: "What do you need help with?",
+  maintenance: "How often would you like maintenance?",
   current: "Do you currently have a website?",
   url: "Current website address",
   changes: "What would you like to improve?",
@@ -105,8 +259,8 @@ const text: Partial<Record<Field, string>> = {
   tech: "Do you prefer a technology?",
   features: "What should your website do?",
   notes: "Anything else about your project?",
-  budget: "What is your estimated project budget?",
-  timeline: "When would you like to start?",
+  budget: "Estimated budget",
+  timeline: "Preferred start date",
   name: "Full name",
   company: "Business name",
   email: "Business email",
@@ -137,9 +291,41 @@ export function Enquiry({
     id = useRef(""),
     sent = useRef("");
   const call = callback(a.type),
-    route = call ? [0, 1, 2, 6, 7] : [0, 1, 2, 3, 4, 5, 6, 7];
-  const phone = call || a.method === methods[0] || a.method === "WhatsApp";
-  function focus(next: number, entering = false) {
+    route = call ? [0, 1, 2, 5, 6, 7] : [0, 1, 2, 3, 4, 5, 6, 7];
+  const flow = websiteFlow(a.need, a.maintenance, a.current);
+  useEffect(() => {
+    const form = section.current!.querySelector("form")!;
+    function alignForm() {
+      if (!form.contains(document.activeElement)) return;
+      const bounds = form.getBoundingClientRect();
+      if (
+        bounds.bottom > innerHeight ||
+        bounds.top <
+          parseFloat(
+            getComputedStyle(document.documentElement).scrollPaddingTop,
+          )
+      ) {
+        form.scrollIntoView({ block: "start", behavior: "instant" });
+      }
+    }
+    // The sections above the form can reflow after the viewport resize event.
+    let frame = 0;
+    function afterResize() {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(alignForm);
+    }
+    const fit = new ResizeObserver(alignForm);
+    fit.observe(form);
+    // Late-loading content above the form can shift it without resizing it.
+    fit.observe(document.body);
+    window.addEventListener("resize", afterResize);
+    return () => {
+      fit.disconnect();
+      cancelAnimationFrame(frame);
+      window.removeEventListener("resize", afterResize);
+    };
+  }, []);
+  function focus(next: number) {
     go(next);
     report({});
     change("");
@@ -147,10 +333,8 @@ export function Enquiry({
       const form = section.current?.querySelector("form");
       if (!form) return;
       form.querySelector("h3")?.focus({ preventScroll: true });
-      const bounds = form.getBoundingClientRect();
-      if (entering || bounds.top < 68 || bounds.bottom > window.innerHeight) {
-        form.scrollIntoView({ behavior: "instant", block: "start" });
-      }
+      form.scrollTop = 0;
+      form.scrollIntoView({ behavior: "instant", block: "start" });
     });
   }
   function begin() {
@@ -175,6 +359,8 @@ export function Enquiry({
       const next = { ...prev };
       if (preset.need) {
         next.need = preset.need;
+        if (prev.need !== preset.need)
+          next.maintenance = preset.need === maintenance ? "" : undefined;
         if (!preset.type && prev.need !== preset.need) next.type = "";
       }
       if (preset.type) next.type = preset.type;
@@ -184,7 +370,7 @@ export function Enquiry({
         next.method = methods[0];
         if (!next.need) next.need = needs[6];
       } else if (preset.need && callback(next.type)) next.type = "";
-      return next;
+      return clearHiddenRequirements(next);
     });
     if (
       !fresh &&
@@ -196,10 +382,7 @@ export function Enquiry({
       section.current?.querySelector("form")?.scrollIntoView();
       return;
     }
-    focus(
-      !fresh && preset.call && a.business && a.business !== "Other" ? 6 : 0,
-      true,
-    );
+    focus(0);
   }, [preset]);
   useEffect(() => {
     const abandon = () => {
@@ -213,27 +396,33 @@ export function Enquiry({
     report({});
     change("");
     const next = { ...a, [k]: v };
-    if (k === "need" && v === needs[3]) next.type = types[2];
-    else if (k === "need" && a.need === needs[3] && v !== a.need)
-      next.type = "";
+    if (k === "need") {
+      if (v === maintenance) {
+        // The plan stays with an add-on when the primary service changes.
+        next.need = a.need;
+        next.maintenance = flow.support ? undefined : "";
+        if (!a.need || a.need === maintenance)
+          next.need = flow.support ? "" : maintenance;
+      } else if (a.need === v && flow.support) {
+        next.need = maintenance;
+      }
+      if (next.need === needs[3]) next.type = types[2];
+      else if (a.need === needs[3] && next.need !== a.need) next.type = "";
+    }
     if (k === "type" && v === types[6]) next.method = methods[0];
-    set(next);
+    set(clearHiddenRequirements(next));
   }
   function clean() {
     return {
       ...a,
       other: a.business === "Other" ? a.other : "",
-      current: existing(a.need) ? a.current : "",
-      url: existing(a.need) && a.current === "Yes" ? a.url : "",
-      changes: existing(a.need) ? a.changes : [],
+      url: a.url.trim(),
       platform: call ? "" : a.platform,
       tech: !call && a.platform === "Custom code" ? a.tech : "",
       references: call ? [] : a.references.filter((x) => x.trim()),
       features: call ? [] : a.features,
       notes: call ? "" : a.notes,
-      budget: call ? "" : a.budget,
-      timeline: call ? "" : a.timeline,
-      phone: a.phone.trim() === "+44" ? "" : a.phone.trim(),
+      phone: a.phone.trim(),
       method: call ? methods[0] : a.method,
     };
   }
@@ -247,9 +436,12 @@ export function Enquiry({
         </legend>
         <div className="options">
           {list.map((item) => {
-            const active = Array.isArray(val)
-              ? val.includes(item)
-              : val === item;
+            const active =
+              k === "need" && item === maintenance
+                ? flow.support
+                : Array.isArray(val)
+                  ? val.includes(item)
+                  : val === item;
             return (
               <button
                 key={item}
@@ -305,7 +497,6 @@ export function Enquiry({
               } as Record<string, string>
             )[k] || "off"
           }
-          list={k === "industry" ? "industries" : undefined}
           maxLength={
             kind === "url"
               ? 500
@@ -318,23 +509,27 @@ export function Enquiry({
           value={String(a[k])}
           placeholder={placeholder}
           aria-invalid={!!errors[k]}
-          onChange={(e) =>
-            update(
-              k,
-              k === "phone"
-                ? e.target.value
-                    .replace(/^\+44\s*\+/, "+")
-                    .replace(/^\+44\s*0/, "+44 ")
-                : e.target.value,
-            )
-          }
+          onChange={(e) => update(k, e.target.value)}
         />
         {error(k)}
       </label>
     );
   }
   const summary = clean();
-  async function next(skip = false) {
+  function reviewValue(key: Field) {
+    const value = summary[key];
+    if (key === "maintenance" && value)
+      return "Website maintenance (" + value + ")";
+    if (key === "need" && value === maintenance) return "";
+    if (key === "marketing")
+      return value ? "Marketing opted in" : "No marketing";
+    return Array.isArray(value) ? value.join(", ") : value;
+  }
+  const missingDetails = [];
+  if (!summary.references.length && !summary.project)
+    missingDetails.push("reference websites");
+  if (!summary.features.length) missingDetails.push("website features");
+  async function next(skipConfirmed = false) {
     if (locked.current) return;
     begin();
     if (!id.current) id.current = crypto.randomUUID();
@@ -378,7 +573,18 @@ export function Enquiry({
       return;
     }
     if (step !== 7) {
-      if (skip) set({ ...a, platform: "", tech: "" });
+      if (step === 4 && missingDetails.length && !skipConfirmed) {
+        change("confirm-skip");
+        requestAnimationFrame(() => {
+          const notice =
+            section.current?.querySelector<HTMLElement>("#skip-message");
+          notice?.focus({ preventScroll: true });
+          notice
+            ?.closest("form")
+            ?.scrollIntoView({ block: "start", behavior: "instant" });
+        });
+        return;
+      }
       track("form_step_completed", step + 1);
       if (editing && result.success) {
         edit(false);
@@ -407,7 +613,13 @@ export function Enquiry({
       if (!body.accepted) throw Error();
       done.current = true;
       change("done");
-      section.current?.scrollIntoView();
+      requestAnimationFrame(() => {
+        const form = section.current?.querySelector("form");
+        form
+          ?.querySelector<HTMLElement>('[role="status"]')
+          ?.focus({ preventScroll: true });
+        form?.scrollIntoView({ block: "start", behavior: "instant" });
+      });
       if (body.created) {
         track("form_submitted");
         track(call ? "callback_requested" : "consultation_requested");
@@ -440,7 +652,7 @@ export function Enquiry({
           }}
         >
           {status === "done" ? (
-            <div role="status">
+            <div role="status" tabIndex={-1}>
               <CheckCircle2 />
               <h3>Thank you, {a.name.trim().split(" ")[0]}!</h3>
               <p>
@@ -460,7 +672,7 @@ export function Enquiry({
                   max={route.length}
                 />
               </div>
-              <div key={step} className="stage">
+              <div key={step} className={step === 5 ? "stage budget-stage" : "stage"}>
                 {a.project && (
                   <button
                     className="chip"
@@ -481,30 +693,31 @@ export function Enquiry({
                   <>
                     {choice("business", business)}
                     {a.business === "Other" && input("other")}
-                    {input("industry", true, "Search or type an industry")}
-                    <datalist id="industries">
-                      {industries.map((x) => (
-                        <option key={x}>{x}</option>
-                      ))}
-                    </datalist>
+                    <IndustryField
+                      value={a.industry}
+                      invalid={!!errors.industry}
+                      onChange={(value) => update("industry", value)}
+                    />
+                    {error("industry")}
                   </>
                 )}
                 {step === 1 && (
                   <>
+                    <p>
+                      Choose a service. You can add website maintenance to any
+                      project.
+                    </p>
                     {choice("need", needs)}
-                    {existing(a.need) && (
-                      <>
-                        {choice("current", current)}
-                        {a.current === "Yes" &&
-                          input(
-                            "url",
-                            true,
-                            "https://yourwebsite.co.uk",
-                            "url",
-                          )}
-                        {choice("changes", changes, true, true)}
-                      </>
-                    )}
+                    {flow.support && choice("maintenance", maintenancePlans)}
+                    {flow.askStatus && choice("current", current, false, true)}
+                    {flow.showLink &&
+                      input(
+                        "url",
+                        !flow.requireLink,
+                        "https://yourwebsite.co.uk",
+                        "url",
+                      )}
+                    {flow.askChanges && choice("changes", changes, true)}
                   </>
                 )}
                 {step === 2 && choice("type", types)}
@@ -514,16 +727,8 @@ export function Enquiry({
                       You don’t need to know the technical details. We’ll help
                       you choose.
                     </p>
-                    {choice("platform", platforms, false, true)}
-                    {a.platform === "Custom code" &&
-                      choice("tech", tech, false, true)}
-                    <button
-                      className="link"
-                      type="button"
-                      onClick={() => next(true)}
-                    >
-                      Skip technology questions
-                    </button>
+                    {choice("platform", platforms)}
+                    {a.platform === "Custom code" && choice("tech", tech)}
                   </>
                 )}
                 {step === 4 && (
@@ -579,10 +784,7 @@ export function Enquiry({
                 )}
                 {step === 5 && (
                   <>
-                    <p>
-                      These ranges help us plan your project. We’ll quote
-                      separately.
-                    </p>
+                    <p>We’ll confirm the price in your quote.</p>
                     {choice("budget", budgets)}
                     {choice("timeline", timings)}
                   </>
@@ -595,8 +797,8 @@ export function Enquiry({
                       {input("email", false, "you@business.co.uk", "email")}
                       {input(
                         "phone",
-                        !phone,
-                        "+44 or international number",
+                        false,
+                        "UK, US, India or +country code",
                         "tel",
                       )}
                     </div>
@@ -620,8 +822,8 @@ export function Enquiry({
                         checked={a.marketing}
                         onChange={(e) => update("marketing", e.target.checked)}
                       />
-                      Email me occasional NA TECH updates. Optional, unsubscribe
-                      at any time.
+                      Email me occasionally about NA TECH updates. Optional.
+                      Unsubscribe at any time.
                     </label>
                   </>
                 )}
@@ -632,15 +834,7 @@ export function Enquiry({
                         <b>{labels[i]}</b>
                         <p>
                           {fields[i]
-                            .map((k) =>
-                              k === "marketing"
-                                ? a.marketing
-                                  ? "Marketing opted in"
-                                  : "No marketing"
-                                : Array.isArray(summary[k])
-                                  ? summary[k].join(", ")
-                                  : summary[k],
-                            )
+                            .map(reviewValue)
                             .filter(Boolean)
                             .join(" · ") || "No preference"}
                         </p>
@@ -681,41 +875,76 @@ export function Enquiry({
                   .
                 </strong>
               )}
-              <div className="actions">
-                {step > 0 && (
+              {status === "confirm-skip" ? (
+                <div className="skip-notice">
+                  <p role="alert" id="skip-message" tabIndex={-1}>
+                    Continue without {missingDetails.join(" or ")}? You can add
+                    them when you review your answers.
+                  </p>
+                  <div className="actions">
+                    <button
+                      type="button"
+                      className="link"
+                      onClick={() => {
+                        change("");
+                        section.current
+                          ?.querySelector<HTMLElement>(
+                            !summary.references.length && !summary.project
+                              ? '.stage input[type="url"]'
+                              : ".stage .options button",
+                          )
+                          ?.focus();
+                      }}
+                    >
+                      Add details
+                    </button>
+                    <button
+                      type="button"
+                      className="btn"
+                      aria-describedby="skip-message"
+                      onClick={() => void next(true)}
+                    >
+                      Skip for now <ArrowRight size={17} />
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="actions">
+                  {step > 0 && (
+                    <button
+                      type="button"
+                      className="link"
+                      disabled={busy}
+                      onClick={() => {
+                        edit(false);
+                        focus(route[route.indexOf(step) - 1]);
+                      }}
+                    >
+                      <ArrowLeft size={16} />
+                      Back
+                    </button>
+                  )}
                   <button
-                    type="button"
-                    className="link"
+                    type="submit"
+                    className="btn"
+                    aria-live="polite"
                     disabled={busy}
-                    onClick={() => {
-                      edit(false);
-                      focus(route[route.indexOf(step) - 1]);
-                    }}
                   >
-                    <ArrowLeft size={16} />
-                    Back
+                    {busy
+                      ? "Sending your enquiry…"
+                      : step === 7
+                        ? call
+                          ? "Request my callback"
+                          : free
+                            ? "Get my free website quote"
+                            : "Request my website quote"
+                        : step === 6
+                          ? "Review answers"
+                          : "Continue"}
+                    <ArrowRight size={17} />
                   </button>
-                )}
-                <button
-                  type="submit"
-                  className="btn"
-                  aria-live="polite"
-                  disabled={busy}
-                >
-                  {busy
-                    ? "Sending your enquiry…"
-                    : step === 7
-                      ? call
-                        ? "Request my callback"
-                        : free
-                          ? "Get my free website quote"
-                          : "Request my website quote"
-                      : step === 6
-                        ? "Review answers"
-                        : "Continue"}
-                  <ArrowRight size={17} />
-                </button>
-              </div>
+                </div>
+              )}
             </>
           )}
         </form>

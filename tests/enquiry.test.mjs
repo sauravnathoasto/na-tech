@@ -24,7 +24,7 @@ const sample = {
   changes: [],
   type: types[1],
   platform: "Custom code",
-  tech: "",
+  tech: "Recommend a technology",
   references: [],
   project: "",
   features: [],
@@ -34,33 +34,106 @@ const sample = {
   name: "Alex Example",
   company: "",
   email: "alex@example.org",
-  phone: "",
+  phone: "4155552671",
   method: "Email",
   time: "",
   marketing: false,
   attribution: {},
   websiteFax: "",
 };
-test("Optional fields and service branches", () => {
+test("Service rules apply before later fields are complete", () => {
   const valid = (o) => schema.safeParse({ ...sample, ...o }).success;
   assert(valid({}));
-  assert(valid({ need: needs[1], current: "Yes" }));
-  assert(!valid({ need: needs[1] }));
+  for (const key of [
+    "need",
+    "type",
+    "platform",
+    "tech",
+    "budget",
+    "timeline",
+    "method",
+    "email",
+    "phone",
+    "business",
+  ])
+    assert(!valid({ [key]: "" }), key);
   assert(!valid({ business: "Other" }));
   assert(!valid({ references: ["javascript:alert(1)"] }));
   assert(!valid({ references: Array(4).fill("https://example.org") }));
-  assert(!valid({ method: "WhatsApp" }));
   assert(!valid({ websiteFax: "automated" }));
-  assert(!valid({ budget: "" }));
-  const phone = {
-    method: methods[0],
-    type: types[6],
-    budget: "",
-    timeline: "",
-  };
-  assert(!valid(phone));
-  assert(valid({ ...phone, phone: "+44 20 7946 0123" }));
-  assert(valid({ ...phone, phone: "+1 415 555 2671" }));
+  assert(!valid({ time: "Anytime" }));
+  const site = { url: "https://example.org", current: "" };
+  for (const need of [needs[1], needs[2]]) {
+    for (const maintenance of [undefined, "Monthly", "Yearly"]) {
+      const request = { ...site, need, maintenance, changes: ["Appearance"] };
+      assert(valid(request));
+      assert(!valid({ ...request, changes: [] }));
+      assert(!valid({ ...request, url: "" }));
+    }
+  }
+  assert(valid({ ...site, need: needs[5], maintenance: "Monthly" }));
+  assert(!valid({ ...site, need: needs[5] }));
+  assert(
+    !valid({
+      ...site,
+      need: needs[5],
+      maintenance: "Monthly",
+      changes: ["Complete revamp"],
+    }),
+  );
+  assert(valid({ current: "", maintenance: "Yearly" }));
+  assert(!valid({ current: "", maintenance: "" }));
+  assert(!valid({ current: "No" }));
+  assert(!valid({ current: "Yes I have" }));
+  for (const maintenance of [undefined, "Monthly", "Yearly"]) {
+    assert(valid({ maintenance }));
+    assert(!valid({ maintenance, url: site.url }));
+    assert(!valid({ maintenance, current: "Yes I have", url: site.url }));
+  }
+  for (const need of [needs[3], needs[4], needs[6]]) {
+    assert(valid({ need }));
+    assert(valid({ need, current: "Currently offline" }));
+    assert(!valid({ need, current: "Yes I have" }));
+    assert(valid({ need, current: "Yes I have", url: site.url }));
+    assert(valid({ need, maintenance: "Monthly" }));
+    assert(valid({ need, maintenance: "Yearly", url: site.url }));
+  }
+  assert(valid({ platform: "Recommend a platform", tech: "" }));
+  assert(!valid({ budget: "I need pricing guidance" }));
+  assert(!valid({ timeline: "Within 2 weeks" }));
+  const incomplete = schema.safeParse({
+    ...sample,
+    need: needs[1],
+    current: "",
+    type: "",
+    method: "",
+    email: "",
+    name: "",
+  });
+  for (const key of ["url", "changes"])
+    assert(incomplete.error.issues.some((issue) => issue.path[0] === key));
+});
+test("Both contact fields are required for every method and callbacks require timing", () => {
+  const valid = (o) => schema.safeParse({ ...sample, ...o }).success;
+  for (const method of methods) {
+    assert(!valid({ method, phone: "" }));
+    assert(!valid({ method, email: "" }));
+    for (const phone of [
+      "4155552671",
+      "(415) 555-2671",
+      "+1 415 555 2671",
+      "020 7946 0123",
+      "+44 20 7946 0123",
+      "+91 9876543210",
+      "9876543210",
+    ])
+      assert(valid({ method, phone }), phone);
+  }
+  assert(!valid({ phone: "123" }));
+  const call = { method: methods[0], type: types[6], platform: "", tech: "" };
+  assert(valid(call));
+  assert(!valid({ ...call, budget: "" }));
+  assert(!valid({ ...call, timeline: "" }));
 });
 test("Database timeout returns 503 and the same enquiry can be retried", async (t) => {
   delete process.env.CRM_URL;

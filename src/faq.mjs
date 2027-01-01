@@ -41,7 +41,7 @@ export const faq = [
   {
     question: "Do I need to understand website technology?",
     answer:
-      "No. Skip the technology questions or request a call and explain the result you want.",
+      "No. Select “Recommend a platform” or request a call and explain what you want your website to do.",
     keywords: "technical knowledge coding developer understand",
   },
   {
@@ -54,7 +54,7 @@ export const faq = [
   {
     question: "Do you provide website maintenance?",
     answer:
-      "Yes. We can discuss updates, backups and support separately from your build.",
+      "Yes. Choose monthly or yearly maintenance on its own or add it to your website project.",
     keywords: "maintenance support backups updates ongoing maintain care",
   },
   {
@@ -104,7 +104,7 @@ export const faq = [
   {
     question: "Can I ask for a callback?",
     answer:
-      "Request a callback and share your phone number and preferred time. You can skip the technical questions.",
+      "Request a callback and share your email, phone number and preferred time. You can skip the technical questions.",
     keywords: "callback ring call phone telephone",
   },
   {
@@ -122,13 +122,13 @@ export const faq = [
   {
     question: "When is your office open?",
     answer:
-      "Our office is open Monday to Saturday, 9 am to 9 pm Indian Standard Time. We’re closed on Sundays.",
+      "We’re open Monday to Saturday from 9 AM to 9 PM IST in India, 10 AM to 7 PM GMT/BST in the UK and 9 AM to 5 PM local time in every US time zone. We’re closed on Sundays.",
     keywords: "office hours closed sunday saturday weekdays availability",
   },
   {
     question: "How can I contact the team?",
     answer:
-      "In the enquiry form you can choose email, a phone call, WhatsApp or a video meeting as your preferred contact method.",
+      "Use the WhatsApp button to chat directly with our India team. In the enquiry form you can choose email, a phone call, WhatsApp or a video meeting.",
     keywords: "contact whatsapp email reach talk speak",
   },
 ];
