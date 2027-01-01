@@ -1,5 +1,5 @@
 import { useEffect, useState, useRef } from "react";
-import { ArrowRight, Menu, X, Pause, Play, Check, Phone } from "lucide-react";
+import { ArrowRight, ArrowUp, Menu, X, Pause, Play, Check, Phone } from "lucide-react";
 import {
   settings,
   services,
@@ -51,7 +51,7 @@ function Logo({ onClick }: { onClick?: () => void }) {
       className="brand"
       onClick={onClick}
     >
-      <img src="/na-tech.webp" width="72" height="48" alt="" />
+      <img src="/na-tech.webp" width="44" height="44" alt="" />
       NA TECH
     </a>
   );
@@ -715,13 +715,14 @@ export default function App() {
                 Tell us about your project <ArrowRight size={16} />
               </button>
             </div>
-            <div>
-              <h3>Office address</h3>
-              <address>
-                1st, RT-3, Sidhharth Vihar
-                <br />
-                NH-24, Ghaziabad, India
-              </address>
+            <div className="footer-links">
+              <h3>Explore</h3>
+              <div>
+                <a href="#work">Portfolio</a>
+                <a href="#services">Our services</a>
+                <a href="#process">How we work</a>
+                <a href="#faq">FAQs</a>
+              </div>
             </div>
             <div>
               <h3>Office hours</h3>
@@ -734,7 +735,6 @@ export default function App() {
                 <dt>US</dt>
                 <dd>9 AM – 5 PM local time</dd>
               </dl>
-              <p>Closed on Sundays</p>
             </div>
             <div>
               <h3>Contact us</h3>
@@ -780,6 +780,9 @@ export default function App() {
             <button onClick={() => consent.open(true)}>
               Cookie preferences
             </button>
+            <a href="#top">
+              Back to top <ArrowUp size={16} aria-hidden="true" />
+            </a>
           </div>
         </div>
       </footer>

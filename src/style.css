@@ -339,7 +339,12 @@ header {
   font-weight: 735;
   width: max-content;
 }
-.brand img,
+.brand img {
+  aspect-ratio: 1;
+  width: auto;
+  height: 44px;
+  border-radius: 8px;
+}
 .connector img {
   border-radius: 9px;
   object-fit: cover;
@@ -401,7 +406,6 @@ nav a[aria-current]::after {
     gap: 6px;
   }
   .navwrap .brand img {
-    width: 48px;
     height: 34px;
   }
   .navwrap {
@@ -2246,8 +2250,8 @@ footer {
 }
 .footer-details {
   display: grid;
-  grid-template-columns: 1.2fr 1fr 1.2fr 1fr;
-  gap: 32px;
+  grid-template-columns: 1.25fr 0.72fr 1.15fr 1fr;
+  gap: clamp(24px, 3vw, 48px);
   color: var(--color-on-dark);
   font-size: 15px;
   line-height: 1.7;
@@ -2265,20 +2269,23 @@ footer {
 }
 .footer-details address {
   font-style: normal;
+  overflow-wrap: anywhere;
+}
+.footer-links > div {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
 }
 .footer-details p {
   color: inherit;
   margin: 0;
   max-width: 30ch;
 }
-.footer-details dl + p {
-  margin-top: 8px;
-}
 .footer-details dl {
   display: grid;
   grid-template-columns: auto 1fr;
-  gap: 3px 14px;
-  margin: 10px 0 0;
+  gap: 8px 14px;
+  margin: 8px 0 0;
 }
 .footer-details dt {
   color: white;
@@ -2289,8 +2296,19 @@ footer {
 .footer-enquiry {
   display: flex;
   align-items: center;
+  color: #101010;
+  background: var(--color-champagne);
+  border-radius: 999px;
+  padding: 8px 16px;
+  font-size: 14px;
+  margin-top: 18px;
+}
+.footer-base a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
   color: var(--color-champagne);
-  margin-top: 10px;
 }
 .footer-base {
   padding-right: 72px;
@@ -2315,7 +2333,7 @@ footer button:hover,
 footer a:hover {
   text-decoration: underline;
 }
-@media (max-width: 1050px) {
+@media (max-width: 1100px) {
   .footer-details {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -2332,7 +2350,15 @@ footer a:hover {
   }
   .footer-details h3 {
     line-height: 1.4;
-    margin-bottom: 6px;
+    margin-bottom: 12px;
+  }
+  .footer-details > div + div {
+    border-top: 1px solid #ffffff24;
+    padding-top: 20px;
+  }
+  .footer-links > div {
+    grid-template-columns: 1fr 1fr;
+    row-gap: 12px;
   }
   .footer-base {
     margin-top: 26px;
@@ -2457,7 +2483,6 @@ dialog p,
     gap: 6px;
   }
   .brand img {
-    width: 51px;
     height: 36px;
     border-radius: 7px;
   }
@@ -2764,7 +2789,6 @@ dialog p,
   }
   .brand img,
   .navwrap .brand img {
-    width: 44px;
     height: 32px;
   }
   .hero .pill {
