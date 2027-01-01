@@ -332,7 +332,7 @@ export default function App() {
   const menuButton = useRef<HTMLButtonElement>(null);
   const [menu, toggle] = useState(false),
     [active, setActive] = useState(""),
-    [quoteVisible, setQuoteVisible] = useState(false),
+    [compactContact, setCompactContact] = useState(false),
     [variant, headline] = useState("");
   const consent = useConsent(),
     privacy = useRef<HTMLDialogElement>(null);
@@ -379,9 +379,13 @@ export default function App() {
     syncHash();
     addEventListener("hashchange", syncHash);
     const form = document.getElementById("quote")!;
+    const highlights = document.querySelector(".agency-facts")!;
     function update() {
       const r = form.getBoundingClientRect();
-      setQuoteVisible(r.top < innerHeight && r.bottom > 0);
+      const barWouldCoverIntro =
+        innerWidth <= 760 &&
+        highlights.getBoundingClientRect().bottom > innerHeight - 84;
+      setCompactContact(barWouldCoverIntro || (r.top < innerHeight && r.bottom > 0));
     }
     update();
     addEventListener("scroll", update, { passive: true });
@@ -483,7 +487,7 @@ export default function App() {
               </a>
             ))}
           </nav>
-          {quoteVisible && !menu && !consent.panel && whatsapp}
+          {compactContact && !menu && !consent.panel && whatsapp}
           <button
             className="btn"
             onClick={(event) => {
@@ -813,7 +817,7 @@ export default function App() {
       {consent.panel}
       {!menu && !consent.panel && (
         <div
-          className={quoteVisible ? "sticky quote-visible" : "sticky"}
+          className={compactContact ? "sticky compact-contact" : "sticky"}
           role="group"
           aria-label="Quick contact"
         >

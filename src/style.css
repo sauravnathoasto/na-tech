@@ -449,7 +449,7 @@ a.whatsapp:is(:hover, :active) {
   display: none;
 }
 @media (max-width: 1000px) {
-  .sticky.quote-visible,
+  .sticky.compact-contact,
   .navwrap .whatsapp + .btn {
     display: none;
   }

@@ -494,6 +494,13 @@ export function Enquiry({
   const call = callback(a.type),
     route = call ? [0, 1, 2, 5, 6, 7] : [0, 1, 2, 3, 4, 5, 6, 7];
   const flow = websiteFlow(a.need, a.maintenance, a.current);
+  useLayoutEffect(() => {
+    if (status !== "confirm-skip" && status !== "done") return;
+    const form = section.current?.querySelector("form");
+    const selector = status === "done" ? '[role="status"]' : "#skip-message";
+    form?.querySelector<HTMLElement>(selector)?.focus({ preventScroll: true });
+    form?.scrollIntoView({ block: "start", behavior: "instant" });
+  }, [status]);
   useEffect(() => {
     const form = section.current!.querySelector("form")!;
     function alignForm() {
@@ -519,24 +526,30 @@ export function Enquiry({
     fit.observe(form);
     // Late-loading content above the form can shift it without resizing it.
     fit.observe(document.body);
+    // A choice may be clicked while the initial scroll is still settling.
+    form.addEventListener("click", afterResize);
     window.addEventListener("resize", afterResize);
     return () => {
       fit.disconnect();
       cancelAnimationFrame(frame);
+      form.removeEventListener("click", afterResize);
       window.removeEventListener("resize", afterResize);
     };
   }, []);
+  const [focusRequest, requestFocus] = useState(0);
+  useLayoutEffect(() => {
+    if (!focusRequest) return;
+    const form = section.current?.querySelector("form");
+    if (!form) return;
+    form.querySelector("h3")?.focus({ preventScroll: true });
+    form.scrollTop = 0;
+    form.scrollIntoView({ behavior: "instant", block: "start" });
+  }, [focusRequest]);
   function focus(next: number) {
     go(next);
     report({});
     change("");
-    requestAnimationFrame(() => {
-      const form = section.current?.querySelector("form");
-      if (!form) return;
-      form.querySelector("h3")?.focus({ preventScroll: true });
-      form.scrollTop = 0;
-      form.scrollIntoView({ behavior: "instant", block: "start" });
-    });
+    requestFocus((count) => count + 1);
   }
   function begin() {
     if (!begun.current) {
@@ -581,7 +594,9 @@ export function Enquiry({
       !preset.type &&
       !preset.project
     ) {
-      section.current?.querySelector("form")?.scrollIntoView();
+      const form = section.current?.querySelector("form");
+      form?.querySelector("h3")?.focus({ preventScroll: true });
+      form?.scrollIntoView({ block: "start" });
       return;
     }
     focus(0);
@@ -768,14 +783,6 @@ export function Enquiry({
     if (step !== 7) {
       if (step === 4 && missingDetails.length && !skipConfirmed) {
         change("confirm-skip");
-        requestAnimationFrame(() => {
-          const notice =
-            section.current?.querySelector<HTMLElement>("#skip-message");
-          notice?.focus({ preventScroll: true });
-          notice
-            ?.closest("form")
-            ?.scrollIntoView({ block: "start", behavior: "instant" });
-        });
         return;
       }
       track("form_step_completed", step + 1);
@@ -806,13 +813,6 @@ export function Enquiry({
       if (!body.accepted) throw Error();
       done.current = true;
       change("done");
-      requestAnimationFrame(() => {
-        const form = section.current?.querySelector("form");
-        form
-          ?.querySelector<HTMLElement>('[role="status"]')
-          ?.focus({ preventScroll: true });
-        form?.scrollIntoView({ block: "start", behavior: "instant" });
-      });
       if (body.created) {
         track("form_submitted");
         track(call ? "callback_requested" : "consultation_requested");

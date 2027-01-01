@@ -240,6 +240,15 @@ test("industry options stay aligned and support custom entries", async ({
   await field.press("Escape");
   await expect(field).toHaveValue("Airlines");
 });
+test("quick contact clears the intro on short phones", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await expect(page.locator(".sticky")).toBeHidden();
+  await expect(page.locator(".navwrap .whatsapp")).toBeVisible();
+  await page.locator(".brands").evaluate((el) => el.scrollIntoView());
+  await expect(page.locator(".sticky .whatsapp")).toBeVisible();
+  await expect(page.locator(".sticky .btn")).toBeVisible();
+});
+
 test("WhatsApp stays reachable across the enquiry section", async ({ page }) => {
   const chat = page.getByRole("link", { name: "Chat with us on WhatsApp" });
   for (const width of [1366, 1001, 850, 390, 320]) {
@@ -616,6 +625,7 @@ test("enquiry fits the viewport from business through confirmation", async ({
     }
   };
   await page.locator("header .btn").click();
+  await expect(form).toBeInViewport({ ratio: 0.99 });
   await click("Startup");
   await check();
   await click("Continue");
